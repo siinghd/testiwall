@@ -6,14 +6,28 @@ import {
   getTestimonialCounts, setTestimonialStatus, toggleTestimonialStar,
   deleteTestimonial, getTestimonialById, getGlobalStats,
   incrementViewCount, getAverageRating, getLatestApprovedTestimonials,
-  fireWebhook,
+  fireWebhook, bulkApproveAll, bulkRejectAll, getAllTestimonialsForExport,
+  getGallerySpaces,
 } from "./db";
-import type { Space } from "./db";
+import type { Space, Testimonial } from "./db";
 import {
   landingPage, createPage, createSuccessPage,
   collectPage, wallPage, embedPage,
   managePage, settingsPage, notFoundPage,
+  galleryPage, importPage,
 } from "./views";
+
+// Lazy-load optional modules
+let socialModule: any = null;
+function getSocial() {
+  if (!socialModule) { try { socialModule = require("./social"); } catch { socialModule = {}; } }
+  return socialModule;
+}
+let emailModule: any = null;
+function getEmail() {
+  if (!emailModule) { try { emailModule = require("./email"); } catch { emailModule = {}; } }
+  return emailModule;
+}
 
 // Lazy-load widgets to tolerate missing file during build
 let widgets: any = null;
@@ -82,6 +96,9 @@ app.post("/collect/:slug", async (c) => {
   const text = (body.text as string || "").trim();
   const rating = Math.min(5, Math.max(1, parseInt(body.rating as string || "5", 10)));
 
+  // Anti-spam honeypot
+  if (body.website_hp) return c.html(collectPage(space, "Thank you for your testimonial!"));
+
   if (!author_name || !text) {
     return c.html(collectPage(space, undefined, "Please fill in your name and testimonial."));
   }
@@ -93,10 +110,22 @@ app.post("/collect/:slug", async (c) => {
     author_avatar_url: (body.author_avatar_url as string || "").trim() || undefined,
     rating,
     text,
+    video_url: (body.video_url as string || "").trim() || undefined,
   });
 
   // Fire webhook notification
   fireWebhook(space, testimonial);
+
+  // Email notification
+  if (space.notify_email && space.owner_email) {
+    const em = getEmail();
+    if (em.sendNewTestimonialNotification) {
+      em.sendNewTestimonialNotification(
+        space.owner_email, space.name, author_name, text,
+        `${getBaseUrl(c)}/manage/${space.slug}?key=${space.manage_key}`
+      );
+    }
+  }
 
   return c.html(collectPage(space, "Thank you for your testimonial!"));
 });
@@ -217,19 +246,134 @@ app.post("/manage/:slug/settings", async (c) => {
   if (!authSpace(space, key)) return c.html(notFoundPage(), 404);
 
   const body = await c.req.parseBody();
+
+  // Parse custom questions from newline-separated text
+  const customQRaw = (body.custom_questions as string || "").trim();
+  const customQuestions = customQRaw
+    ? JSON.stringify(customQRaw.split("\n").map((q: string) => q.trim()).filter(Boolean))
+    : "[]";
+
   updateSpaceSettings(space.id, {
     name: (body.name as string || "").trim() || undefined,
     description: (body.description as string || "").trim(),
     website_url: (body.website_url as string || "").trim(),
     logo_url: (body.logo_url as string || "").trim(),
     theme: (body.theme as string || "light").trim(),
+    accent_color: (body.accent_color as string || "#7C3AED").trim(),
+    font: (body.font as string || "Inter").trim(),
+    custom_css: (body.custom_css as string || "").trim(),
+    webhook_url: (body.webhook_url as string || "").trim(),
+    custom_questions: customQuestions,
+    show_branding: body.show_branding ? 1 : 0,
+    notify_email: body.notify_email ? 1 : 0,
+    gallery_listed: body.gallery_listed ? 1 : 0,
   });
 
-  return c.html(settingsPage(
-    { ...space, ...(body as any) },
-    key,
-    "Settings saved successfully!"
-  ));
+  const updated = getSpaceBySlug(space.slug)!;
+  return c.html(settingsPage(updated, key, "Settings saved successfully!"));
+});
+
+// =================== BULK ACTIONS ===================
+
+app.post("/manage/:slug/bulk", async (c) => {
+  const space = getSpaceBySlug(c.req.param("slug"));
+  const key = c.req.query("key") || "";
+  if (!authSpace(space, key)) return c.html(notFoundPage(), 404);
+
+  const action = c.req.query("action");
+  if (action === "approve_all") bulkApproveAll(space.id);
+  else if (action === "reject_all") bulkRejectAll(space.id);
+
+  return c.redirect(`/manage/${space.slug}?key=${key}`);
+});
+
+// =================== CSV EXPORT ===================
+
+app.get("/manage/:slug/export", (c) => {
+  const space = getSpaceBySlug(c.req.param("slug"));
+  const key = c.req.query("key") || "";
+  if (!authSpace(space, key)) return c.html(notFoundPage(), 404);
+
+  const testimonials = getAllTestimonialsForExport(space.id);
+  const csvHeader = "id,author_name,author_role,author_company,rating,text,status,starred,source,created_at";
+  const csvRows = testimonials.map(t =>
+    [t.id, `"${t.author_name}"`, `"${t.author_role || ''}"`, `"${t.author_company || ''}"`,
+     t.rating, `"${t.text.replace(/"/g, '""')}"`, t.status, t.starred, t.source, t.created_at].join(",")
+  );
+  const csv = [csvHeader, ...csvRows].join("\n");
+
+  c.header("Content-Type", "text/csv");
+  c.header("Content-Disposition", `attachment; filename="${space.slug}-testimonials.csv"`);
+  return c.text(csv);
+});
+
+// =================== SOCIAL IMPORT ===================
+
+app.get("/manage/:slug/import", (c) => {
+  const space = getSpaceBySlug(c.req.param("slug"));
+  const key = c.req.query("key") || "";
+  if (!authSpace(space, key)) return c.html(notFoundPage(), 404);
+  return c.html(importPage(space, key));
+});
+
+app.post("/manage/:slug/import", async (c) => {
+  const space = getSpaceBySlug(c.req.param("slug"));
+  const key = c.req.query("key") || "";
+  if (!authSpace(space, key)) return c.html(notFoundPage(), 404);
+
+  const step = c.req.query("step");
+  const body = await c.req.parseBody();
+
+  if (step === "extract") {
+    const url = (body.url as string || "").trim();
+    if (!url) return c.html(importPage(space, key, { error: "Please enter a URL" }));
+
+    const social = getSocial();
+    if (social.extractFromUrl) {
+      const result = await social.extractFromUrl(url);
+      if (result) {
+        return c.html(importPage(space, key, { prefill: result }));
+      }
+    }
+    return c.html(importPage(space, key, { error: "Could not extract testimonial from this URL. Try manual import." }));
+  }
+
+  if (step === "save" || step === "manual") {
+    const author_name = (body.author_name as string || "").trim();
+    const text = (body.text as string || "").trim();
+    if (!author_name || !text) {
+      return c.html(importPage(space, key, { error: "Name and text are required" }));
+    }
+
+    addTestimonial(space.id, {
+      author_name,
+      author_role: (body.author_role as string || "").trim() || undefined,
+      author_company: (body.author_company as string || "").trim() || undefined,
+      author_avatar_url: (body.author_avatar_url as string || "").trim() || undefined,
+      rating: parseInt(body.rating as string || "5", 10),
+      text,
+      video_url: (body.video_url as string || "").trim() || undefined,
+      source: (body.source as string) || "manual",
+      source_url: (body.source_url as string || "").trim() || undefined,
+    });
+
+    // Auto-approve imported testimonials
+    const latest = getApprovedTestimonials(space.id, 1);
+    // Actually we need to approve manually since addTestimonial defaults to pending
+    const all = getTestimonials(space.id);
+    if (all.length > 0) setTestimonialStatus(all[0].id, "approved");
+
+    return c.html(importPage(space, key, { success: `Imported and approved "${author_name}"'s testimonial!` }));
+  }
+
+  return c.html(importPage(space, key));
+});
+
+// =================== GALLERY ===================
+
+app.get("/gallery", (c) => {
+  const spaces = getGallerySpaces();
+  return c.html(galleryPage(spaces));
 });
 
 // =================== REST API ===================

@@ -546,6 +546,12 @@ export function collectPage(space: Space, success?: string, error?: string): str
         <input type="url" name="author_avatar_url" class="form-input" placeholder="https://...">
         <p class="form-hint">Optional. Link to your profile photo.</p>
       </div>
+      <div class="form-group">
+        <label class="form-label">Video URL (optional)</label>
+        <input type="url" name="video_url" class="form-input" placeholder="YouTube, Loom, or Vimeo link">
+        <p class="form-hint">Share a video testimonial by pasting a link</p>
+      </div>
+      <div style="position:absolute;left:-9999px"><input type="text" name="website_hp" tabindex="-1" autocomplete="off"></div>
       <button type="submit" class="btn btn-primary btn-lg" style="width:100%;margin-top:0.5rem">Submit Testimonial</button>
     </form>
     `}
@@ -754,11 +760,18 @@ export function managePage(
       <p style="font-size:0.8125rem;color:var(--text-4);margin-top:0.75rem">Add <code style="background:#F3F4F6;padding:0.1rem 0.3rem;border-radius:3px;font-size:0.75rem">&amp;theme=dark</code> to any URL for dark mode.</p>
     </details>
 
-    <div class="filter-tabs">
-      <a href="/manage/${esc(space.slug)}?key=${esc(key)}" class="filter-tab${!filter ? ' active' : ''}">All (${counts.total})</a>
-      <a href="/manage/${esc(space.slug)}?key=${esc(key)}&filter=pending" class="filter-tab${filter === 'pending' ? ' active' : ''}">Pending (${counts.pending})</a>
-      <a href="/manage/${esc(space.slug)}?key=${esc(key)}&filter=approved" class="filter-tab${filter === 'approved' ? ' active' : ''}">Approved (${counts.approved})</a>
-      <a href="/manage/${esc(space.slug)}?key=${esc(key)}&filter=rejected" class="filter-tab${filter === 'rejected' ? ' active' : ''}">Rejected (${counts.rejected})</a>
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.5rem">
+      <div class="filter-tabs" style="margin-bottom:0">
+        <a href="/manage/${esc(space.slug)}?key=${esc(key)}" class="filter-tab${!filter ? ' active' : ''}">All (${counts.total})</a>
+        <a href="/manage/${esc(space.slug)}?key=${esc(key)}&filter=pending" class="filter-tab${filter === 'pending' ? ' active' : ''}">Pending (${counts.pending})</a>
+        <a href="/manage/${esc(space.slug)}?key=${esc(key)}&filter=approved" class="filter-tab${filter === 'approved' ? ' active' : ''}">Approved (${counts.approved})</a>
+        <a href="/manage/${esc(space.slug)}?key=${esc(key)}&filter=rejected" class="filter-tab${filter === 'rejected' ? ' active' : ''}">Rejected (${counts.rejected})</a>
+      </div>
+      <div style="display:flex;gap:0.375rem;flex-wrap:wrap">
+        ${counts.pending > 0 ? `<form method="POST" action="/manage/${esc(space.slug)}/bulk?key=${esc(key)}&action=approve_all" style="display:inline"><button class="btn btn-success btn-sm" type="submit" onclick="return confirm('Approve all ${counts.pending} pending?')">Approve All</button></form>` : ''}
+        <a href="/manage/${esc(space.slug)}/export?key=${esc(key)}&format=csv" class="btn btn-secondary btn-sm">Export CSV</a>
+        <a href="/manage/${esc(space.slug)}/import?key=${esc(key)}" class="btn btn-secondary btn-sm">Import</a>
+      </div>
     </div>
 
     ${testimonials.length === 0
@@ -802,8 +815,9 @@ export function managePage(
 // ======================== SETTINGS ========================
 
 export function settingsPage(space: Space, key: string, success?: string, error?: string): string {
+  const fonts = ["Inter", "DM Sans", "Plus Jakarta Sans", "Outfit", "Poppins", "Nunito", "Lato", "Open Sans", "Roboto"];
   return appLayout(`Settings - ${space.name}`, `
-  <div class="container" style="max-width:560px;padding-top:2rem;padding-bottom:4rem">
+  <div class="container" style="max-width:620px;padding-top:2rem;padding-bottom:4rem">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
       <h1 style="font-size:1.5rem;font-weight:800;letter-spacing:-0.02em">Settings</h1>
       <a href="/manage/${esc(space.slug)}?key=${esc(key)}" class="btn btn-secondary btn-sm">&larr; Back</a>
@@ -812,32 +826,208 @@ export function settingsPage(space: Space, key: string, success?: string, error?
     ${success ? `<div class="alert alert-success">${esc(success)}</div>` : ""}
     ${error ? `<div class="alert alert-error">${esc(error)}</div>` : ""}
 
-    <form method="POST" action="/manage/${esc(space.slug)}/settings?key=${esc(key)}" class="card">
-      <div class="form-group">
-        <label class="form-label">Space Name</label>
-        <input type="text" name="name" class="form-input" value="${esc(space.name)}" required>
+    <form method="POST" action="/manage/${esc(space.slug)}/settings?key=${esc(key)}">
+      <div class="card" style="margin-bottom:1.25rem">
+        <h3 style="font-size:0.9375rem;font-weight:700;margin-bottom:1rem">General</h3>
+        <div class="form-group">
+          <label class="form-label">Space Name</label>
+          <input type="text" name="name" class="form-input" value="${esc(space.name)}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <input type="text" name="description" class="form-input" value="${esc(space.description || "")}">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">
+          <div class="form-group">
+            <label class="form-label">Website URL</label>
+            <input type="url" name="website_url" class="form-input" value="${esc(space.website_url || "")}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Logo URL</label>
+            <input type="url" name="logo_url" class="form-input" value="${esc(space.logo_url || "")}">
+          </div>
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Description</label>
-        <input type="text" name="description" class="form-input" value="${esc(space.description || "")}">
+
+      <div class="card" style="margin-bottom:1.25rem">
+        <h3 style="font-size:0.9375rem;font-weight:700;margin-bottom:1rem">Branding</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.75rem">
+          <div class="form-group">
+            <label class="form-label">Theme</label>
+            <select name="theme" class="form-input" style="appearance:auto;cursor:pointer">
+              <option value="light"${space.theme === 'light' ? ' selected' : ''}>Light</option>
+              <option value="dark"${space.theme === 'dark' ? ' selected' : ''}>Dark</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Accent Color</label>
+            <input type="color" name="accent_color" value="${esc(space.accent_color || '#7C3AED')}" style="width:100%;height:38px;border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:4px;cursor:pointer;background:var(--surface)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Font</label>
+            <select name="font" class="form-input" style="appearance:auto;cursor:pointer">
+              ${fonts.map(f => `<option value="${f}"${space.font === f ? ' selected' : ''}>${f}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Custom CSS</label>
+          <textarea name="custom_css" class="form-textarea" style="font-family:monospace;font-size:0.8125rem;min-height:80px" placeholder=".wall-card { border-radius: 20px; }">${esc(space.custom_css || "")}</textarea>
+          <p class="form-hint">Advanced: inject custom CSS into your wall and embeds</p>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;font-size:0.875rem">
+            <input type="checkbox" name="show_branding" value="1"${space.show_branding ? ' checked' : ''} style="width:16px;height:16px;accent-color:var(--primary)">
+            Show "Powered by TestiWall" branding
+          </label>
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Website URL</label>
-        <input type="url" name="website_url" class="form-input" value="${esc(space.website_url || "")}">
+
+      <div class="card" style="margin-bottom:1.25rem">
+        <h3 style="font-size:0.9375rem;font-weight:700;margin-bottom:1rem">Notifications</h3>
+        <div class="form-group">
+          <label class="form-label">Webhook URL</label>
+          <input type="url" name="webhook_url" class="form-input" value="${esc(space.webhook_url || "")}" placeholder="https://hooks.slack.com/...">
+          <p class="form-hint">Receive a POST request when new testimonials are submitted</p>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;font-size:0.875rem">
+            <input type="checkbox" name="notify_email" value="1"${space.notify_email ? ' checked' : ''} style="width:16px;height:16px;accent-color:var(--primary)">
+            Send email notifications for new testimonials
+          </label>
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Logo URL</label>
-        <input type="url" name="logo_url" class="form-input" value="${esc(space.logo_url || "")}">
+
+      <div class="card" style="margin-bottom:1.25rem">
+        <h3 style="font-size:0.9375rem;font-weight:700;margin-bottom:1rem">Collection Form</h3>
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label">Custom Questions (one per line)</label>
+          <textarea name="custom_questions" class="form-textarea" style="min-height:80px" placeholder="How did you hear about us?\nWhat problem does our product solve for you?">${esc((function() { try { return JSON.parse(space.custom_questions || '[]').join('\\n'); } catch { return ''; } })())}</textarea>
+          <p class="form-hint">These will appear as optional text fields on your collection form</p>
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Wall Theme</label>
-        <select name="theme" class="form-input" style="appearance:auto;cursor:pointer">
-          <option value="light"${space.theme === 'light' ? ' selected' : ''}>Light</option>
-          <option value="dark"${space.theme === 'dark' ? ' selected' : ''}>Dark</option>
-        </select>
+
+      <div class="card" style="margin-bottom:1.25rem">
+        <h3 style="font-size:0.9375rem;font-weight:700;margin-bottom:1rem">Gallery</h3>
+        <div class="form-group" style="margin-bottom:0">
+          <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;font-size:0.875rem">
+            <input type="checkbox" name="gallery_listed" value="1"${space.gallery_listed ? ' checked' : ''} style="width:16px;height:16px;accent-color:var(--primary)">
+            List my wall in the public TestiWall gallery
+          </label>
+          <p class="form-hint" style="margin-left:24px">Your wall will appear on our <a href="/gallery">gallery page</a> for discovery</p>
+        </div>
       </div>
-      <button type="submit" class="btn btn-primary" style="width:100%">Save Settings</button>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%">Save All Settings</button>
     </form>
+  </div>
+  `);
+}
+
+// ======================== GALLERY ========================
+
+export function galleryPage(spaces: any[]): string {
+  return landingLayout("Gallery - TestiWall", `
+  <div class="container" style="padding-top:3rem;padding-bottom:4rem">
+    <h1 style="font-size:1.75rem;font-weight:800;text-align:center;margin-bottom:0.5rem;letter-spacing:-0.02em">Wall of Love Gallery</h1>
+    <p style="text-align:center;color:var(--text-3);margin-bottom:2.5rem">Discover how companies showcase customer testimonials</p>
+    ${spaces.length > 0 ? `
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1.25rem">
+      ${spaces.map((s: any) => `
+        <a href="/wall/${esc(s.slug)}" class="card" style="text-decoration:none;color:inherit;transition:all .2s;display:block" onmouseover="this.style.borderColor='var(--primary)';this.style.transform='translateY(-3px)'" onmouseout="this.style.borderColor='';this.style.transform=''">
+          <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.75rem">
+            ${s.logo_url ? `<img src="${esc(s.logo_url)}" style="height:32px;border-radius:6px">` : `<div style="width:32px;height:32px;border-radius:6px;background:var(--primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px">${esc(s.name[0])}</div>`}
+            <div>
+              <div style="font-weight:700;font-size:0.9375rem">${esc(s.name)}</div>
+              ${s.description ? `<div style="font-size:0.8125rem;color:var(--text-4)">${esc(s.description)}</div>` : ''}
+            </div>
+          </div>
+          <div style="font-size:0.8125rem;color:var(--text-3)">${s.testimonial_count} testimonial${s.testimonial_count !== 1 ? 's' : ''}</div>
+        </a>
+      `).join('')}
+    </div>
+    ` : `<div style="text-align:center;padding:4rem;color:var(--text-4)"><p>No public walls yet. <a href="/new">Create yours</a> and list it in the gallery!</p></div>`}
+  </div>
+  `, "Browse beautiful testimonial walls built with TestiWall");
+}
+
+// ======================== SOCIAL IMPORT ========================
+
+export function importPage(space: Space, key: string, result?: { success?: string; error?: string; prefill?: any }): string {
+  return appLayout(`Import - ${space.name}`, `
+  <div class="container" style="max-width:560px;padding-top:2rem;padding-bottom:4rem">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+      <h1 style="font-size:1.5rem;font-weight:800;letter-spacing:-0.02em">Import Testimonial</h1>
+      <a href="/manage/${esc(space.slug)}?key=${esc(key)}" class="btn btn-secondary btn-sm">&larr; Back</a>
+    </div>
+
+    ${result?.success ? `<div class="alert alert-success">${esc(result.success)}</div>` : ''}
+    ${result?.error ? `<div class="alert alert-error">${esc(result.error)}</div>` : ''}
+
+    <div class="card" style="margin-bottom:1.5rem">
+      <h3 style="font-size:0.9375rem;font-weight:700;margin-bottom:0.75rem">Import from URL</h3>
+      <p style="font-size:0.875rem;color:var(--text-3);margin-bottom:1rem">Paste a Twitter/X post URL to auto-extract the testimonial</p>
+      <form method="POST" action="/manage/${esc(space.slug)}/import?key=${esc(key)}&step=extract" style="display:flex;gap:0.5rem">
+        <input type="url" name="url" class="form-input" placeholder="https://x.com/user/status/..." required style="flex:1">
+        <button type="submit" class="btn btn-primary">Extract</button>
+      </form>
+    </div>
+
+    ${result?.prefill ? `
+    <form method="POST" action="/manage/${esc(space.slug)}/import?key=${esc(key)}&step=save" class="card">
+      <h3 style="font-size:0.9375rem;font-weight:700;margin-bottom:1rem">Review & Save</h3>
+      <input type="hidden" name="source" value="${esc(result.prefill.source || 'web')}">
+      <input type="hidden" name="source_url" value="${esc(result.prefill.source_url || '')}">
+      <div class="form-group">
+        <label class="form-label">Author Name</label>
+        <input type="text" name="author_name" class="form-input" value="${esc(result.prefill.author_name || '')}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Testimonial Text</label>
+        <textarea name="text" class="form-textarea" required>${esc(result.prefill.text || '')}</textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">
+        <div class="form-group">
+          <label class="form-label">Role</label>
+          <input type="text" name="author_role" class="form-input" value="${esc(result.prefill.author_role || '')}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rating</label>
+          <select name="rating" class="form-input" style="appearance:auto">${[5,4,3,2,1].map(r => `<option value="${r}">${r} star${r>1?'s':''}</option>`).join('')}</select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Avatar URL</label>
+        <input type="url" name="author_avatar_url" class="form-input" value="${esc(result.prefill.author_avatar_url || '')}">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%">Save & Approve</button>
+    </form>
+    ` : ''}
+
+    <div class="card" style="margin-top:1.5rem">
+      <h3 style="font-size:0.9375rem;font-weight:700;margin-bottom:0.75rem">Manual Import</h3>
+      <p style="font-size:0.875rem;color:var(--text-3);margin-bottom:1rem">Add a testimonial manually on behalf of a customer</p>
+      <form method="POST" action="/manage/${esc(space.slug)}/import?key=${esc(key)}&step=manual">
+        <div class="form-group">
+          <label class="form-label">Author Name *</label>
+          <input type="text" name="author_name" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Testimonial Text *</label>
+          <textarea name="text" class="form-textarea" required></textarea>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.75rem">
+          <div class="form-group"><label class="form-label">Role</label><input type="text" name="author_role" class="form-input"></div>
+          <div class="form-group"><label class="form-label">Company</label><input type="text" name="author_company" class="form-input"></div>
+          <div class="form-group"><label class="form-label">Rating</label><select name="rating" class="form-input" style="appearance:auto">${[5,4,3,2,1].map(r => `<option value="${r}">${r}</option>`).join('')}</select></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Video URL (YouTube, Loom, Vimeo)</label>
+          <input type="url" name="video_url" class="form-input" placeholder="https://youtube.com/watch?v=...">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%">Import & Approve</button>
+      </form>
+    </div>
   </div>
   `);
 }

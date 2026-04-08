@@ -48,11 +48,21 @@ db.exec(`
 `);
 
 // Schema migrations for new features
-try { db.exec("ALTER TABLE testimonials ADD COLUMN tags TEXT DEFAULT '[]'"); } catch {}
-try { db.exec("ALTER TABLE testimonials ADD COLUMN video_url TEXT"); } catch {}
-try { db.exec("ALTER TABLE spaces ADD COLUMN view_count INTEGER DEFAULT 0"); } catch {}
-try { db.exec("ALTER TABLE spaces ADD COLUMN webhook_url TEXT"); } catch {}
-try { db.exec("ALTER TABLE spaces ADD COLUMN custom_questions TEXT DEFAULT '[]'"); } catch {}
+const migrations = [
+  "ALTER TABLE testimonials ADD COLUMN tags TEXT DEFAULT '[]'",
+  "ALTER TABLE testimonials ADD COLUMN video_url TEXT",
+  "ALTER TABLE testimonials ADD COLUMN source_url TEXT",
+  "ALTER TABLE spaces ADD COLUMN view_count INTEGER DEFAULT 0",
+  "ALTER TABLE spaces ADD COLUMN webhook_url TEXT",
+  "ALTER TABLE spaces ADD COLUMN custom_questions TEXT DEFAULT '[]'",
+  "ALTER TABLE spaces ADD COLUMN font TEXT DEFAULT 'Inter'",
+  "ALTER TABLE spaces ADD COLUMN custom_css TEXT",
+  "ALTER TABLE spaces ADD COLUMN gallery_listed INTEGER DEFAULT 0",
+  "ALTER TABLE spaces ADD COLUMN plan TEXT DEFAULT 'free'",
+  "ALTER TABLE spaces ADD COLUMN notify_email INTEGER DEFAULT 1",
+  "ALTER TABLE spaces ADD COLUMN user_id INTEGER",
+];
+for (const m of migrations) { try { db.exec(m); } catch {} }
 
 export interface Space {
   id: number;
@@ -70,6 +80,12 @@ export interface Space {
   view_count: number;
   webhook_url: string | null;
   custom_questions: string;
+  font: string;
+  custom_css: string | null;
+  gallery_listed: number;
+  plan: string;
+  notify_email: number;
+  user_id: number | null;
   created_at: string;
 }
 
@@ -126,22 +142,20 @@ export function getSpaceBySlug(slug: string): Space | null {
   return db.query("SELECT * FROM spaces WHERE slug = ?").get(slug) as Space | null;
 }
 
-export function updateSpaceSettings(id: number, data: {
-  name?: string;
-  description?: string;
-  website_url?: string;
-  logo_url?: string;
-  theme?: string;
-  accent_color?: string;
-}): void {
+export function updateSpaceSettings(id: number, data: Record<string, any>): void {
+  const allowedFields = [
+    "name", "description", "website_url", "logo_url", "theme", "accent_color",
+    "font", "custom_css", "webhook_url", "custom_questions", "gallery_listed",
+    "notify_email", "show_branding",
+  ];
   const fields: string[] = [];
   const values: any[] = [];
-  if (data.name !== undefined) { fields.push("name = ?"); values.push(data.name); }
-  if (data.description !== undefined) { fields.push("description = ?"); values.push(data.description); }
-  if (data.website_url !== undefined) { fields.push("website_url = ?"); values.push(data.website_url); }
-  if (data.logo_url !== undefined) { fields.push("logo_url = ?"); values.push(data.logo_url); }
-  if (data.theme !== undefined) { fields.push("theme = ?"); values.push(data.theme); }
-  if (data.accent_color !== undefined) { fields.push("accent_color = ?"); values.push(data.accent_color); }
+  for (const key of allowedFields) {
+    if (data[key] !== undefined) {
+      fields.push(`${key} = ?`);
+      values.push(data[key]);
+    }
+  }
   if (fields.length === 0) return;
   values.push(id);
   db.query(`UPDATE spaces SET ${fields.join(", ")} WHERE id = ?`).run(...values);
@@ -160,11 +174,21 @@ export function addTestimonial(spaceId: number, data: {
   author_avatar_url?: string;
   rating: number;
   text: string;
+  video_url?: string;
+  source?: string;
+  source_url?: string;
+  tags?: string;
 }): Testimonial {
   db.query(`
-    INSERT INTO testimonials (space_id, author_name, author_role, author_company, author_avatar_url, rating, text)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(spaceId, data.author_name, data.author_role || null, data.author_company || null, data.author_avatar_url || null, Math.min(5, Math.max(1, data.rating)), data.text);
+    INSERT INTO testimonials (space_id, author_name, author_role, author_company, author_avatar_url, rating, text, video_url, source, source_url, tags)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    spaceId, data.author_name, data.author_role || null,
+    data.author_company || null, data.author_avatar_url || null,
+    Math.min(5, Math.max(1, data.rating)), data.text,
+    data.video_url || null, data.source || "form", data.source_url || null,
+    data.tags || "[]"
+  );
 
   return db.query("SELECT * FROM testimonials WHERE space_id = ? ORDER BY id DESC LIMIT 1").get(spaceId) as Testimonial;
 }
@@ -205,6 +229,37 @@ export function deleteTestimonial(id: number): void {
 
 export function getTestimonialById(id: number): Testimonial | null {
   return db.query("SELECT * FROM testimonials WHERE id = ?").get(id) as Testimonial | null;
+}
+
+// ========== Bulk operations ==========
+
+export function bulkApproveAll(spaceId: number): number {
+  const result = db.query("UPDATE testimonials SET status = 'approved' WHERE space_id = ? AND status = 'pending'").run(spaceId);
+  return result.changes;
+}
+
+export function bulkRejectAll(spaceId: number): number {
+  const result = db.query("UPDATE testimonials SET status = 'rejected' WHERE space_id = ? AND status = 'pending'").run(spaceId);
+  return result.changes;
+}
+
+export function getAllTestimonialsForExport(spaceId: number): Testimonial[] {
+  return db.query("SELECT * FROM testimonials WHERE space_id = ? ORDER BY created_at DESC").all(spaceId) as Testimonial[];
+}
+
+// ========== Gallery ==========
+
+export function getGallerySpaces(): (Space & { testimonial_count: number })[] {
+  return db.query(`
+    SELECT s.*, COUNT(t.id) as testimonial_count
+    FROM spaces s
+    LEFT JOIN testimonials t ON t.space_id = s.id AND t.status = 'approved'
+    WHERE s.gallery_listed = 1
+    GROUP BY s.id
+    HAVING testimonial_count > 0
+    ORDER BY testimonial_count DESC
+    LIMIT 50
+  `).all() as any[];
 }
 
 // ========== Analytics ==========
