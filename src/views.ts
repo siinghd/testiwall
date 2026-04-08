@@ -1,0 +1,819 @@
+import type { Space, Testimonial } from "./db";
+
+function esc(s: string | null | undefined): string {
+  if (!s) return "";
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function stars(rating: number, size = 16): string {
+  return Array.from({ length: 5 }, (_, i) =>
+    `<svg width="${size}" height="${size}" viewBox="0 0 20 20" fill="${i < rating ? '#F59E0B' : '#D1D5DB'}"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>`
+  ).join("");
+}
+
+function avatar(name: string, url?: string | null, size = 44): string {
+  if (url) return `<img src="${esc(url)}" alt="${esc(name)}" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover">`;
+  const initials = name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
+  const colors = ["#F87171","#FB923C","#FBBF24","#34D399","#60A5FA","#A78BFA","#F472B6","#38BDF8","#4ADE80"];
+  let h = 0; for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h);
+  const bg = colors[Math.abs(h) % colors.length];
+  return `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${bg};display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:${Math.round(size*0.38)}px;flex-shrink:0">${initials}</div>`;
+}
+
+function timeAgo(dateStr: string): string {
+  const d = new Date(dateStr + "Z");
+  const now = Date.now();
+  const diff = Math.floor((now - d.getTime()) / 1000);
+  if (diff < 60) return "just now";
+  if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+  if (diff < 2592000) return `${Math.floor(diff/86400)}d ago`;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+// ======================== CSS ========================
+
+const BASE_CSS = `
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --primary: #7C3AED; --primary-hover: #6D28D9; --primary-light: #F5F3FF;
+  --primary-100: #EDE9FE; --primary-50: #FAF5FF;
+  --star: #F59E0B;
+  --bg: #FAFAF9; --surface: #FFFFFF; --surface-hover: #F9FAFB;
+  --text: #111827; --text-2: #4B5563; --text-3: #6B7280; --text-4: #9CA3AF;
+  --border: #E5E7EB; --border-2: #D1D5DB;
+  --success: #10B981; --success-bg: #D1FAE5;
+  --warning: #F59E0B; --warning-bg: #FEF3C7;
+  --danger: #EF4444; --danger-bg: #FEE2E2;
+  --radius: 12px; --radius-sm: 8px; --radius-lg: 16px; --radius-xl: 24px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.07), 0 2px 4px -2px rgba(0,0,0,0.05);
+  --shadow-lg: 0 10px 25px -3px rgba(0,0,0,0.08), 0 4px 6px -4px rgba(0,0,0,0.05);
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+html { scroll-behavior: smooth; }
+body { font-family: var(--font); background: var(--bg); color: var(--text); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+a { color: var(--primary); text-decoration: none; } a:hover { color: var(--primary-hover); }
+.container { max-width: 1100px; margin: 0 auto; padding: 0 1.5rem; }
+
+/* Nav */
+nav { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; backdrop-filter: blur(12px); }
+.nav-inner { display: flex; align-items: center; justify-content: space-between; max-width: 1100px; margin: 0 auto; padding: 0 1.5rem; height: 60px; }
+.nav-brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 800; font-size: 1.2rem; color: var(--text); }
+.nav-brand svg { width: 28px; height: 28px; }
+.nav-links { display: flex; align-items: center; gap: 0.5rem; }
+.nav-links a { color: var(--text-3); font-size: 0.875rem; font-weight: 500; padding: 0.4rem 0.75rem; border-radius: var(--radius-sm); transition: all 0.15s; }
+.nav-links a:hover { color: var(--text); background: var(--primary-light); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.6rem 1.25rem; border-radius: var(--radius-sm); font-size: 0.875rem; font-weight: 600; font-family: var(--font); border: none; cursor: pointer; transition: all 0.2s; text-decoration: none; }
+.btn-primary { background: var(--primary); color: #fff; box-shadow: 0 1px 3px rgba(124,58,237,0.3); }
+.btn-primary:hover { background: var(--primary-hover); color: #fff; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(124,58,237,0.3); }
+.btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.btn-secondary:hover { background: var(--surface-hover); border-color: var(--border-2); color: var(--text); }
+.btn-sm { padding: 0.35rem 0.75rem; font-size: 0.8125rem; }
+.btn-lg { padding: 0.75rem 1.75rem; font-size: 1rem; border-radius: var(--radius); }
+.btn-success { background: var(--success); color: #fff; } .btn-success:hover { background: #059669; color: #fff; }
+.btn-danger { background: var(--danger); color: #fff; } .btn-danger:hover { background: #DC2626; color: #fff; }
+.btn-ghost { background: none; color: var(--text-3); border: none; } .btn-ghost:hover { color: var(--text); background: var(--primary-light); }
+
+/* Forms */
+.form-group { margin-bottom: 1.25rem; }
+.form-label { display: block; font-size: 0.875rem; font-weight: 600; color: var(--text); margin-bottom: 0.375rem; }
+.form-hint { font-size: 0.8125rem; color: var(--text-4); margin-top: 0.25rem; }
+.form-input, .form-textarea, .form-select { width: 100%; padding: 0.625rem 0.875rem; background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-size: 0.9375rem; font-family: var(--font); transition: all 0.15s; }
+.form-input:focus, .form-textarea:focus, .form-select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(124,58,237,0.1); }
+.form-textarea { min-height: 120px; resize: vertical; }
+
+/* Cards */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; }
+
+/* Alerts */
+.alert { padding: 0.875rem 1rem; border-radius: var(--radius-sm); font-size: 0.9375rem; margin-bottom: 1rem; }
+.alert-success { background: var(--success-bg); color: #065F46; border: 1px solid #A7F3D0; }
+.alert-error { background: var(--danger-bg); color: #991B1B; border: 1px solid #FECACA; }
+.alert-warning { background: var(--warning-bg); color: #92400E; border: 1px solid #FDE68A; }
+
+/* Badge */
+.badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.2rem 0.5rem; border-radius: 100px; font-size: 0.75rem; font-weight: 600; }
+.badge-pending { background: var(--warning-bg); color: #92400E; }
+.badge-approved { background: var(--success-bg); color: #065F46; }
+.badge-rejected { background: var(--danger-bg); color: #991B1B; }
+
+/* Footer */
+footer { border-top: 1px solid var(--border); padding: 2rem 0; margin-top: 3rem; color: var(--text-4); font-size: 0.8125rem; text-align: center; }
+
+/* Copy btn */
+.copy-wrap { position: relative; display: flex; align-items: center; gap: 0.5rem; }
+.copy-input { flex: 1; padding: 0.5rem 0.75rem; background: #F3F4F6; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: monospace; font-size: 0.8125rem; color: var(--text-2); }
+.copy-btn { padding: 0.5rem 0.75rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; font-size: 0.8125rem; font-family: var(--font); color: var(--text-3); transition: all 0.15s; white-space: nowrap; }
+.copy-btn:hover { background: var(--primary-light); color: var(--primary); border-color: var(--primary); }
+
+@media (max-width: 768px) {
+  .nav-links .hide-mobile { display: none; }
+  .hero h1 { font-size: 2.25rem !important; }
+  .hero p { font-size: 1rem !important; }
+  .features-grid { grid-template-columns: 1fr !important; }
+  .stats-grid { grid-template-columns: 1fr 1fr !important; }
+  .wall-grid { columns: 1 !important; }
+  .manage-header-row { flex-direction: column !important; align-items: flex-start !important; }
+}
+`;
+
+const COPY_SCRIPT = `<script>
+document.addEventListener('click',function(e){
+  var b=e.target.closest('.copy-btn');if(!b)return;
+  var w=b.closest('.copy-wrap'),inp=w&&w.querySelector('.copy-input');
+  var t=inp?(inp.value||inp.textContent):b.dataset.copy;
+  if(!t)return;
+  navigator.clipboard.writeText(t.trim()).then(function(){
+    var o=b.textContent;b.textContent='Copied!';b.style.color='var(--success)';
+    setTimeout(function(){b.textContent=o;b.style.color='';},1500);
+  });
+});
+</script>`;
+
+// ======================== LAYOUTS ========================
+
+function landingNav(): string {
+  return `<nav>
+    <div class="nav-inner">
+      <a href="/" class="nav-brand">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs><linearGradient id="fg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#7C3AED"/><stop offset="100%" stop-color="#EC4899"/></linearGradient></defs>
+          <rect width="64" height="64" rx="16" fill="url(#fg)"/>
+          <text x="32" y="32" text-anchor="middle" font-size="30" font-family="Georgia,serif" fill="white" opacity=".95">&ldquo;</text>
+          <text x="32" y="52" text-anchor="middle" font-size="12" font-weight="bold" font-family="system-ui" fill="white" opacity=".9">wall</text>
+        </svg>
+        TestiWall
+      </a>
+      <div class="nav-links">
+        <a href="/#features" class="hide-mobile">Features</a>
+        <a href="/#pricing" class="hide-mobile">Pricing</a>
+        <a href="https://github.com/hsingh/testiwall" target="_blank" class="hide-mobile">GitHub</a>
+        <a href="/new" class="btn btn-primary btn-sm">Create Wall</a>
+      </div>
+    </div>
+  </nav>`;
+}
+
+export function landingLayout(title: string, content: string, desc?: string): string {
+  return `<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc || 'Collect, curate, and showcase customer testimonials with a beautiful Wall of Love. Open source.')}">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc || 'Collect and showcase customer testimonials')}">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>${BASE_CSS}</style>
+</head><body>
+${landingNav()}
+${content}
+<footer><div class="container">TestiWall &mdash; Open-source testimonial platform. <a href="https://github.com/hsingh/testiwall">GitHub</a></div></footer>
+${COPY_SCRIPT}
+</body></html>`;
+}
+
+export function appLayout(title: string, content: string, space?: Space): string {
+  return `<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>${esc(title)}</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>${BASE_CSS}</style>
+</head><body>
+${landingNav()}
+${content}
+<footer><div class="container">Powered by <a href="/">TestiWall</a> &mdash; Open-source testimonials</div></footer>
+${COPY_SCRIPT}
+</body></html>`;
+}
+
+// ======================== PAGES ========================
+
+const DEMO_TESTIMONIALS = [
+  { name: "Sarah Chen", role: "VP of Engineering", company: "TechCorp", rating: 5, text: "This product saved our team at least 10 hours a week. The integration was seamless and the support team was incredibly responsive." },
+  { name: "Marcus Johnson", role: "CEO", company: "StartupXYZ", rating: 5, text: "Best investment we made this year. ROI was positive within the first month. Absolutely recommended." },
+  { name: "Emily Watson", role: "Product Manager", company: "DesignCo", rating: 5, text: "I've tried every alternative out there. Nothing comes close to the quality and reliability. The UX is just chef's kiss." },
+  { name: "David Park", role: "CTO", company: "CloudBase", rating: 4, text: "Solid product with great documentation. The API is well-designed and easy to integrate with our existing stack." },
+  { name: "Lisa Rodriguez", role: "Director of Ops", company: "MediaGroup", rating: 5, text: "Game-changer for our workflow. Our team collaboration improved dramatically. Can't imagine going back." },
+  { name: "James Kim", role: "Lead Developer", company: "DevStack", rating: 5, text: "The developer experience is outstanding. Clean API, great docs, and the team ships features fast." },
+];
+
+function demoCard(t: typeof DEMO_TESTIMONIALS[0], i: number): string {
+  return `<div class="wall-card" style="animation-delay:${i * 0.08}s">
+    <div style="margin-bottom:0.75rem">${stars(t.rating)}</div>
+    <p style="color:var(--text-2);font-size:0.9375rem;line-height:1.7;margin-bottom:1rem">&ldquo;${esc(t.text)}&rdquo;</p>
+    <div style="display:flex;align-items:center;gap:0.75rem">
+      ${avatar(t.name)}
+      <div>
+        <div style="font-weight:600;font-size:0.875rem;color:var(--text)">${esc(t.name)}</div>
+        <div style="font-size:0.8125rem;color:var(--text-4)">${esc(t.role)} @ ${esc(t.company)}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+export function landingPage(): string {
+  return landingLayout("TestiWall - Beautiful Testimonials & Social Proof", `
+  <style>
+    .hero { padding: 5rem 0 3rem; text-align: center; position: relative; overflow: hidden; }
+    .hero::before { content:''; position:absolute; inset:0; background: linear-gradient(135deg, #EDE9FE 0%, #FCE7F3 40%, #FEF3C7 100%); opacity:0.5; pointer-events:none; }
+    .hero h1 { font-size: 3.25rem; font-weight: 900; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 1rem; position: relative; }
+    .hero p { font-size: 1.2rem; color: var(--text-3); max-width: 560px; margin: 0 auto 2rem; position: relative; line-height: 1.7; }
+    .gradient-text { background: linear-gradient(135deg, #7C3AED, #EC4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+
+    .demo-section { padding: 2rem 0 4rem; }
+    .wall-grid { columns: 3; column-gap: 1.25rem; }
+    .wall-card { break-inside: avoid; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.25rem; transition: all 0.25s; animation: fadeUp 0.5s ease both; }
+    .wall-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: var(--border-2); }
+    @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+    @media (max-width:900px) { .wall-grid { columns: 2; } }
+    @media (max-width:600px) { .wall-grid { columns: 1; } }
+
+    .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+    .feature-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 2rem; transition: all 0.2s; }
+    .feature-card:hover { border-color: var(--primary); box-shadow: var(--shadow-md); }
+    .feature-icon { width: 48px; height: 48px; border-radius: var(--radius); background: var(--primary-100); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem; }
+    .feature-card h3 { font-size: 1.0625rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .feature-card p { font-size: 0.9375rem; color: var(--text-3); line-height: 1.6; }
+
+    .steps-row { display: flex; gap: 2rem; justify-content: center; flex-wrap: wrap; }
+    .step { text-align: center; flex: 1; min-width: 200px; max-width: 300px; }
+    .step-num { width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; font-size: 1rem; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; }
+    .step h3 { font-size: 1rem; font-weight: 700; margin-bottom: 0.375rem; }
+    .step p { font-size: 0.875rem; color: var(--text-3); }
+
+    .pricing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; max-width: 700px; margin: 0 auto; }
+    .pricing-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 2rem; }
+    .pricing-card.featured { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary), var(--shadow-lg); position: relative; }
+    .pricing-badge { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); background: var(--primary); color: #fff; font-size: 0.75rem; font-weight: 700; padding: 0.25rem 0.75rem; border-radius: 100px; }
+    .pricing-price { font-size: 2.5rem; font-weight: 900; margin: 0.5rem 0; letter-spacing: -0.03em; }
+    .pricing-price span { font-size: 1rem; font-weight: 500; color: var(--text-4); }
+    .pricing-list { list-style: none; margin: 1.5rem 0; }
+    .pricing-list li { padding: 0.375rem 0; font-size: 0.9375rem; color: var(--text-2); display: flex; align-items: center; gap: 0.5rem; }
+    .pricing-list li::before { content: '\\2713'; color: var(--success); font-weight: 700; }
+    @media (max-width:600px) { .pricing-grid { grid-template-columns: 1fr; } }
+
+    .cta-section { text-align: center; padding: 4rem 0; position: relative; }
+    .cta-section::before { content:''; position:absolute; inset:0; background: linear-gradient(135deg, #EDE9FE 0%, #FCE7F3 50%, #FEF3C7 100%); opacity:0.3; border-radius: var(--radius-xl); pointer-events:none; }
+  </style>
+
+  <section class="hero">
+    <div class="container" style="position:relative;z-index:1">
+      <h1>Turn customer love into<br><span class="gradient-text">social proof</span></h1>
+      <p>Collect, curate, and showcase testimonials with a beautiful Wall of Love. Free and open source.</p>
+      <div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap">
+        <a href="/new" class="btn btn-primary btn-lg">Create Your Wall &rarr;</a>
+        <a href="#demo" class="btn btn-secondary btn-lg">See Demo</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="demo-section" id="demo">
+    <div class="container">
+      <h2 style="text-align:center;font-size:1.5rem;font-weight:800;margin-bottom:0.5rem;letter-spacing:-0.02em">Wall of Love</h2>
+      <p style="text-align:center;color:var(--text-3);margin-bottom:2rem">This is what your customers' testimonials will look like</p>
+      <div class="wall-grid">
+        ${DEMO_TESTIMONIALS.map(demoCard).join("")}
+      </div>
+    </div>
+  </section>
+
+  <section id="features" style="padding:4rem 0">
+    <div class="container">
+      <h2 style="text-align:center;font-size:1.75rem;font-weight:800;margin-bottom:0.5rem;letter-spacing:-0.02em">Everything you need</h2>
+      <p style="text-align:center;color:var(--text-3);margin-bottom:2.5rem">Simple tools to collect and showcase customer love</p>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">\u{1F4DD}</div>
+          <h3>Collection Forms</h3>
+          <p>Share a simple link. Customers submit testimonials with star ratings, photos, and details.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">\u{1F49C}</div>
+          <h3>Wall of Love</h3>
+          <p>Beautiful masonry grid that showcases your best testimonials. Light and dark themes.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">\u{1F4CB}</div>
+          <h3>Easy Moderation</h3>
+          <p>Approve, reject, or star testimonials. Full control over what gets displayed.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">\u{1F4E6}</div>
+          <h3>Embeddable Widget</h3>
+          <p>Drop an iframe on any website. Your wall updates automatically as you approve new testimonials.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">\u{1F310}</div>
+          <h3>REST API</h3>
+          <p>Programmatic access to all your testimonials. Build custom integrations and displays.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">\u{1F513}</div>
+          <h3>100% Open Source</h3>
+          <p>Self-host for free. No vendor lock-in. MIT licensed. Your data, your rules.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding:3rem 0">
+    <div class="container">
+      <h2 style="text-align:center;font-size:1.5rem;font-weight:800;margin-bottom:2.5rem;letter-spacing:-0.02em">How it works</h2>
+      <div class="steps-row">
+        <div class="step"><div class="step-num">1</div><h3>Create a Space</h3><p>Name your product and get a collection link instantly</p></div>
+        <div class="step"><div class="step-num">2</div><h3>Collect Testimonials</h3><p>Share the link with customers and watch reviews come in</p></div>
+        <div class="step"><div class="step-num">3</div><h3>Showcase the Love</h3><p>Embed your Wall of Love anywhere with a single line of code</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="pricing" style="padding:4rem 0">
+    <div class="container">
+      <h2 style="text-align:center;font-size:1.75rem;font-weight:800;margin-bottom:0.5rem">Simple pricing</h2>
+      <p style="text-align:center;color:var(--text-3);margin-bottom:2.5rem">Start free. Upgrade when you're ready.</p>
+      <div class="pricing-grid">
+        <div class="pricing-card">
+          <h3 style="font-weight:700;color:var(--text-3)">Free</h3>
+          <div class="pricing-price">$0<span>/mo</span></div>
+          <p style="color:var(--text-4);font-size:0.875rem">Perfect for getting started</p>
+          <ul class="pricing-list">
+            <li>1 space</li>
+            <li>Up to 50 testimonials</li>
+            <li>Wall of Love page</li>
+            <li>Embeddable widget</li>
+            <li>REST API access</li>
+            <li>TestiWall branding</li>
+          </ul>
+          <a href="/new" class="btn btn-secondary" style="width:100%">Get Started</a>
+        </div>
+        <div class="pricing-card featured">
+          <div class="pricing-badge">Popular</div>
+          <h3 style="font-weight:700;color:var(--primary)">Pro</h3>
+          <div class="pricing-price">$19<span>/mo</span></div>
+          <p style="color:var(--text-4);font-size:0.875rem">For growing businesses</p>
+          <ul class="pricing-list">
+            <li>Unlimited spaces</li>
+            <li>Unlimited testimonials</li>
+            <li>Custom themes & colors</li>
+            <li>Remove TestiWall branding</li>
+            <li>Priority support</li>
+            <li>Custom domain</li>
+          </ul>
+          <a href="/new" class="btn btn-primary" style="width:100%">Start Free Trial</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta-section">
+    <div class="container" style="position:relative;z-index:1">
+      <h2 style="font-size:2rem;font-weight:800;margin-bottom:0.75rem;letter-spacing:-0.02em">Ready to showcase customer love?</h2>
+      <p style="color:var(--text-3);margin-bottom:1.5rem;font-size:1.0625rem">Create your Wall of Love in 30 seconds. No credit card required.</p>
+      <a href="/new" class="btn btn-primary btn-lg">Create Your Wall &rarr;</a>
+    </div>
+  </section>
+  `);
+}
+
+// ======================== CREATE SPACE ========================
+
+export function createPage(error?: string): string {
+  return appLayout("Create Your Wall - TestiWall", `
+  <div class="container" style="max-width:560px;padding-top:3rem;padding-bottom:4rem">
+    <h1 style="font-size:1.75rem;font-weight:800;margin-bottom:0.5rem;text-align:center;letter-spacing:-0.02em">Create Your Wall of Love</h1>
+    <p style="text-align:center;color:var(--text-3);margin-bottom:2rem">Set up your testimonial space in seconds</p>
+    ${error ? `<div class="alert alert-error">${esc(error)}</div>` : ""}
+    <form method="POST" action="/new" class="card">
+      <div class="form-group">
+        <label class="form-label">Product / Company Name *</label>
+        <input type="text" name="name" class="form-input" required placeholder="e.g. Acme Inc" autofocus>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <input type="text" name="description" class="form-input" placeholder="Short description for your collection form">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Website URL</label>
+        <input type="url" name="website_url" class="form-input" placeholder="https://yoursite.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Logo URL</label>
+        <input type="url" name="logo_url" class="form-input" placeholder="https://yoursite.com/logo.png">
+        <p class="form-hint">Optional. Displayed on your collection form and wall.</p>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Your Email</label>
+        <input type="email" name="owner_email" class="form-input" placeholder="you@example.com">
+        <p class="form-hint">Optional. We'll send your management link here.</p>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;margin-top:0.5rem">Create Space &rarr;</button>
+    </form>
+  </div>
+  `);
+}
+
+export function createSuccessPage(space: Space, manageKey: string, baseUrl: string): string {
+  const manageUrl = `${baseUrl}/manage/${space.slug}?key=${manageKey}`;
+  const collectUrl = `${baseUrl}/collect/${space.slug}`;
+  const wallUrl = `${baseUrl}/wall/${space.slug}`;
+  const embedCode = `<iframe src="${baseUrl}/embed/${space.slug}" style="border:none;width:100%;min-height:600px" loading="lazy"></iframe>`;
+
+  return appLayout("Space Created! - TestiWall", `
+  <div class="container" style="max-width:640px;padding-top:3rem;padding-bottom:4rem">
+    <div style="text-align:center;margin-bottom:2rem">
+      <div style="font-size:3rem;margin-bottom:0.5rem">\u{1F389}</div>
+      <h1 style="font-size:1.75rem;font-weight:800;letter-spacing:-0.02em">Your Wall is Ready!</h1>
+      <p style="color:var(--text-3);margin-top:0.5rem"><strong>${esc(space.name)}</strong> space has been created</p>
+    </div>
+
+    <div class="alert alert-warning" style="margin-bottom:1.5rem">
+      <strong>Save your management link!</strong> You'll need it to manage testimonials. Bookmark it now.
+    </div>
+
+    <div class="card" style="margin-bottom:1rem">
+      <h3 style="font-size:0.875rem;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:1rem">\u{1F512} Management Dashboard</h3>
+      <div class="copy-wrap">
+        <input class="copy-input" value="${esc(manageUrl)}" readonly>
+        <button class="copy-btn" type="button">Copy</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1rem">
+      <h3 style="font-size:0.875rem;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:1rem">\u{1F4DD} Collection Form</h3>
+      <p style="font-size:0.875rem;color:var(--text-3);margin-bottom:0.75rem">Share this link with customers to collect testimonials</p>
+      <div class="copy-wrap">
+        <input class="copy-input" value="${esc(collectUrl)}" readonly>
+        <button class="copy-btn" type="button">Copy</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1rem">
+      <h3 style="font-size:0.875rem;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:1rem">\u{1F49C} Wall of Love</h3>
+      <div class="copy-wrap">
+        <input class="copy-input" value="${esc(wallUrl)}" readonly>
+        <button class="copy-btn" type="button">Copy</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:2rem">
+      <h3 style="font-size:0.875rem;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:1rem">\u{1F4E6} Embed Code</h3>
+      <p style="font-size:0.875rem;color:var(--text-3);margin-bottom:0.75rem">Paste this on any website to show your Wall of Love</p>
+      <div class="copy-wrap">
+        <input class="copy-input" value="${esc(embedCode)}" readonly>
+        <button class="copy-btn" type="button">Copy</button>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:0.75rem">
+      <a href="${esc(manageUrl)}" class="btn btn-primary" style="flex:1;justify-content:center">Open Dashboard &rarr;</a>
+      <a href="${esc(collectUrl)}" class="btn btn-secondary" style="flex:1;justify-content:center">View Collection Form</a>
+    </div>
+  </div>
+  `);
+}
+
+// ======================== COLLECTION FORM ========================
+
+export function collectPage(space: Space, success?: string, error?: string): string {
+  return `<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Share your experience - ${esc(space.name)}</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>${BASE_CSS}
+  body { background: linear-gradient(180deg, var(--primary-50) 0%, var(--bg) 40%); min-height: 100vh; }
+  .collect-card { max-width: 520px; margin: 3rem auto; }
+  .star-select { display: flex; gap: 0.25rem; cursor: pointer; margin-bottom: 0.25rem; }
+  .star-select svg { transition: transform 0.15s; }
+  .star-select svg:hover { transform: scale(1.2); }
+  .star-select .active { color: #F59E0B; }
+  .star-select .inactive { color: #D1D5DB; }
+</style>
+</head><body>
+<div class="container">
+  <div class="collect-card">
+    <div style="text-align:center;margin-bottom:2rem">
+      ${space.logo_url ? `<img src="${esc(space.logo_url)}" alt="${esc(space.name)}" style="height:48px;margin-bottom:0.75rem;border-radius:8px">` : ""}
+      <h1 style="font-size:1.5rem;font-weight:800;letter-spacing:-0.02em">${esc(space.name)}</h1>
+      ${space.description ? `<p style="color:var(--text-3);margin-top:0.375rem">${esc(space.description)}</p>` : `<p style="color:var(--text-3);margin-top:0.375rem">We'd love to hear about your experience!</p>`}
+    </div>
+
+    ${success ? `<div class="alert alert-success">${esc(success)}</div>` : ""}
+    ${error ? `<div class="alert alert-error">${esc(error)}</div>` : ""}
+
+    ${success ? `
+    <div style="text-align:center;padding:2rem 0">
+      <div style="font-size:3rem;margin-bottom:0.75rem">\u{1F64F}</div>
+      <h2 style="font-size:1.25rem;font-weight:700">Thank you!</h2>
+      <p style="color:var(--text-3);margin-top:0.5rem">Your testimonial has been submitted and is awaiting review.</p>
+    </div>
+    ` : `
+    <form method="POST" action="/collect/${esc(space.slug)}" class="card">
+      <div class="form-group">
+        <label class="form-label">Rating *</label>
+        <div class="star-select" id="starSelect">
+          <input type="hidden" name="rating" value="5" id="ratingInput">
+          ${Array.from({length:5},(_,i)=>`<svg width="32" height="32" viewBox="0 0 20 20" fill="${'#F59E0B'}" data-r="${i+1}" class="active"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>`).join("")}
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Your Testimonial *</label>
+        <textarea name="text" class="form-textarea" required placeholder="What do you love about ${esc(space.name)}?" style="min-height:100px"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Your Name *</label>
+        <input type="text" name="author_name" class="form-input" required placeholder="Jane Smith">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">
+        <div class="form-group">
+          <label class="form-label">Role / Title</label>
+          <input type="text" name="author_role" class="form-input" placeholder="CEO">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Company</label>
+          <input type="text" name="author_company" class="form-input" placeholder="Acme Inc">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Photo URL</label>
+        <input type="url" name="author_avatar_url" class="form-input" placeholder="https://...">
+        <p class="form-hint">Optional. Link to your profile photo.</p>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;margin-top:0.5rem">Submit Testimonial</button>
+    </form>
+    `}
+
+    <p style="text-align:center;margin-top:1.5rem;font-size:0.8125rem;color:var(--text-4)">Powered by <a href="/" style="color:var(--text-3)">TestiWall</a></p>
+  </div>
+</div>
+<script>
+document.getElementById('starSelect')?.addEventListener('click',function(e){
+  var s=e.target.closest('svg');if(!s)return;
+  var r=parseInt(s.dataset.r);
+  document.getElementById('ratingInput').value=r;
+  this.querySelectorAll('svg').forEach(function(svg){
+    var v=parseInt(svg.dataset.r);
+    svg.setAttribute('fill',v<=r?'#F59E0B':'#D1D5DB');
+  });
+});
+</script>
+</body></html>`;
+}
+
+// ======================== WALL OF LOVE ========================
+
+function wallCard(t: Testimonial): string {
+  const authorLine = [t.author_role, t.author_company].filter(Boolean).join(" @ ");
+  return `<div class="wall-card${t.starred ? " starred" : ""}">
+    <div style="margin-bottom:0.75rem">${stars(t.rating)}</div>
+    <p class="wall-text">&ldquo;${esc(t.text)}&rdquo;</p>
+    <div class="wall-author">
+      ${avatar(t.author_name, t.author_avatar_url, 40)}
+      <div>
+        <div class="wall-author-name">${esc(t.author_name)}</div>
+        ${authorLine ? `<div class="wall-author-role">${esc(authorLine)}</div>` : ""}
+      </div>
+    </div>
+  </div>`;
+}
+
+const WALL_CSS = `
+  .wall-grid { columns: 3; column-gap: 1.25rem; }
+  .wall-card { break-inside: avoid; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.25rem; transition: all 0.25s; animation: fadeUp 0.5s ease both; }
+  .wall-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+  .wall-card.starred { border-color: #F59E0B; box-shadow: 0 0 0 1px rgba(245,158,11,0.2), 0 4px 12px rgba(245,158,11,0.08); }
+  .wall-text { color: var(--text-2); font-size: 0.9375rem; line-height: 1.7; margin-bottom: 1rem; }
+  .wall-author { display: flex; align-items: center; gap: 0.75rem; }
+  .wall-author-name { font-weight: 600; font-size: 0.875rem; color: var(--text); }
+  .wall-author-role { font-size: 0.8125rem; color: var(--text-4); }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+  @media (max-width:900px) { .wall-grid { columns: 2; } }
+  @media (max-width:600px) { .wall-grid { columns: 1; } }
+
+  .wall-dark { --bg: #0F172A; --surface: #1E293B; --text: #F1F5F9; --text-2: #CBD5E1; --text-3: #94A3B8; --text-4: #64748B; --border: #334155; }
+  .wall-dark .wall-card { background: var(--surface); border-color: var(--border); }
+  .wall-dark .wall-card:hover { box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
+  .wall-dark .wall-card.starred { border-color: #F59E0B; box-shadow: 0 0 0 1px rgba(245,158,11,0.3), 0 4px 12px rgba(245,158,11,0.1); }
+`;
+
+export function wallPage(space: Space, testimonials: Testimonial[]): string {
+  const isDark = space.theme === "dark";
+  return `<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>${esc(space.name)} - Wall of Love</title>
+<meta name="description" content="See what people are saying about ${esc(space.name)}">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>${BASE_CSS} ${WALL_CSS}
+  body { background: var(--bg); }
+  .wall-header { text-align: center; padding: 3rem 0 2rem; }
+</style>
+</head><body class="${isDark ? 'wall-dark' : ''}">
+<div class="container">
+  <div class="wall-header">
+    ${space.logo_url ? `<img src="${esc(space.logo_url)}" alt="${esc(space.name)}" style="height:48px;margin-bottom:0.75rem;border-radius:8px">` : ""}
+    <h1 style="font-size:1.75rem;font-weight:800;letter-spacing:-0.02em">${esc(space.name)}</h1>
+    <p style="color:var(--text-3);margin-top:0.375rem">Wall of Love &middot; ${testimonials.length} testimonial${testimonials.length !== 1 ? 's' : ''}</p>
+  </div>
+  ${testimonials.length > 0
+    ? `<div class="wall-grid">${testimonials.map((t, i) => {
+        const card = wallCard(t);
+        return card.replace('class="wall-card', `class="wall-card" style="animation-delay:${i * 0.06}s`).replace('" style', ';animation-delay:' + (i*0.06) + 's" style');
+      }).join("")}</div>`
+    : `<div style="text-align:center;padding:4rem 2rem;color:var(--text-4)"><p style="font-size:1.25rem">No testimonials yet</p><p style="margin-top:0.5rem">Be the first to <a href="/collect/${esc(space.slug)}">leave a testimonial</a>!</p></div>`
+  }
+  ${space.show_branding ? `<p style="text-align:center;margin:2rem 0;font-size:0.8125rem;color:var(--text-4)">Powered by <a href="/" style="color:var(--text-3)">TestiWall</a></p>` : ""}
+</div>
+</body></html>`;
+}
+
+export function embedPage(space: Space, testimonials: Testimonial[]): string {
+  const isDark = space.theme === "dark";
+  return `<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>${BASE_CSS} ${WALL_CSS}
+  body { background: ${isDark ? '#0F172A' : 'transparent'}; padding: 1rem; }
+</style>
+</head><body class="${isDark ? 'wall-dark' : ''}">
+${testimonials.length > 0
+  ? `<div class="wall-grid">${testimonials.map(wallCard).join("")}</div>`
+  : `<p style="text-align:center;color:var(--text-4);padding:2rem">No testimonials yet</p>`
+}
+${space.show_branding ? `<p style="text-align:center;margin-top:1rem;font-size:0.75rem;color:var(--text-4)">Powered by <a href="/" target="_blank" style="color:var(--text-3)">TestiWall</a></p>` : ""}
+</body></html>`;
+}
+
+// ======================== MANAGEMENT DASHBOARD ========================
+
+export function managePage(
+  space: Space,
+  testimonials: Testimonial[],
+  counts: { total: number; pending: number; approved: number; rejected: number },
+  key: string,
+  baseUrl: string,
+  filter?: string
+): string {
+  const collectUrl = `${baseUrl}/collect/${space.slug}`;
+  const wallUrl = `${baseUrl}/wall/${space.slug}`;
+  const embedCode = `<iframe src="${baseUrl}/embed/${space.slug}" style="border:none;width:100%;min-height:600px" loading="lazy"></iframe>`;
+
+  return appLayout(`Manage ${space.name} - TestiWall`, `
+  <style>
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-bottom: 2rem; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
+    .stat-card .stat-num { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; }
+    .stat-card .stat-label { font-size: 0.8125rem; color: var(--text-4); }
+    .links-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 2rem; }
+    @media (max-width:768px) { .links-grid { grid-template-columns: 1fr; } .stats-grid { grid-template-columns: 1fr 1fr; } }
+    .t-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 0.75rem; }
+    .t-item:hover { border-color: var(--border-2); }
+    .t-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+    .t-actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
+    .t-actions form { display: inline; }
+    .filter-tabs { display: flex; gap: 0.375rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .filter-tab { padding: 0.4rem 0.875rem; border-radius: 100px; font-size: 0.8125rem; font-weight: 600; color: var(--text-3); background: var(--surface); border: 1px solid var(--border); transition: all 0.15s; }
+    .filter-tab:hover { border-color: var(--primary); color: var(--primary); }
+    .filter-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  </style>
+  <div class="container" style="max-width:900px;padding-top:2rem;padding-bottom:4rem">
+    <div class="manage-header-row" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem">
+      <div>
+        <h1 style="font-size:1.5rem;font-weight:800;letter-spacing:-0.02em">${esc(space.name)}</h1>
+        <p style="color:var(--text-3);font-size:0.875rem">Manage your testimonials</p>
+      </div>
+      <div style="display:flex;gap:0.5rem">
+        <a href="${esc(wallUrl)}" target="_blank" class="btn btn-secondary btn-sm">View Wall</a>
+        <a href="/manage/${esc(space.slug)}/settings?key=${esc(key)}" class="btn btn-secondary btn-sm">Settings</a>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-num">${counts.total}</div><div class="stat-label">Total</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--warning)">${counts.pending}</div><div class="stat-label">Pending</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--success)">${counts.approved}</div><div class="stat-label">Approved</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--danger)">${counts.rejected}</div><div class="stat-label">Rejected</div></div>
+    </div>
+
+    <div class="links-grid">
+      <div class="card" style="padding:1rem">
+        <div style="font-size:0.75rem;font-weight:600;color:var(--text-4);text-transform:uppercase;margin-bottom:0.5rem">Collection Form</div>
+        <div class="copy-wrap"><input class="copy-input" value="${esc(collectUrl)}" readonly><button class="copy-btn" type="button">Copy</button></div>
+      </div>
+      <div class="card" style="padding:1rem">
+        <div style="font-size:0.75rem;font-weight:600;color:var(--text-4);text-transform:uppercase;margin-bottom:0.5rem">Embed Code</div>
+        <div class="copy-wrap"><input class="copy-input" value="${esc(embedCode)}" readonly><button class="copy-btn" type="button">Copy</button></div>
+      </div>
+    </div>
+
+    <div class="filter-tabs">
+      <a href="/manage/${esc(space.slug)}?key=${esc(key)}" class="filter-tab${!filter ? ' active' : ''}">All (${counts.total})</a>
+      <a href="/manage/${esc(space.slug)}?key=${esc(key)}&filter=pending" class="filter-tab${filter === 'pending' ? ' active' : ''}">Pending (${counts.pending})</a>
+      <a href="/manage/${esc(space.slug)}?key=${esc(key)}&filter=approved" class="filter-tab${filter === 'approved' ? ' active' : ''}">Approved (${counts.approved})</a>
+      <a href="/manage/${esc(space.slug)}?key=${esc(key)}&filter=rejected" class="filter-tab${filter === 'rejected' ? ' active' : ''}">Rejected (${counts.rejected})</a>
+    </div>
+
+    ${testimonials.length === 0
+      ? `<div style="text-align:center;padding:3rem;color:var(--text-4)">
+          <p style="font-size:1.125rem;margin-bottom:0.5rem">No testimonials${filter ? ` with status "${filter}"` : " yet"}</p>
+          <p>Share your <a href="${esc(collectUrl)}" target="_blank">collection link</a> to start gathering testimonials</p>
+        </div>`
+      : testimonials.map(t => {
+        const authorLine = [t.author_role, t.author_company].filter(Boolean).join(" @ ");
+        const actionBase = `/manage/${esc(space.slug)}/action/${t.id}?key=${esc(key)}&redirect=${encodeURIComponent(`/manage/${space.slug}?key=${key}${filter ? '&filter=' + filter : ''}`)}`;
+        return `<div class="t-item">
+          <div class="t-header">
+            <div style="display:flex;align-items:center;gap:0.75rem">
+              ${avatar(t.author_name, t.author_avatar_url, 36)}
+              <div>
+                <div style="font-weight:600;font-size:0.875rem">${esc(t.author_name)}</div>
+                ${authorLine ? `<div style="font-size:0.8125rem;color:var(--text-4)">${esc(authorLine)}</div>` : ""}
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.75rem">
+              <span class="badge badge-${t.status}">${t.status}</span>
+              ${t.starred ? '<span style="color:#F59E0B;font-size:1rem" title="Starred">\u2605</span>' : ""}
+              <span style="font-size:0.75rem;color:var(--text-4)">${timeAgo(t.created_at)}</span>
+            </div>
+          </div>
+          <div style="margin-bottom:0.75rem">${stars(t.rating, 14)}</div>
+          <p style="color:var(--text-2);font-size:0.9375rem;line-height:1.7;margin-bottom:0.75rem">&ldquo;${esc(t.text)}&rdquo;</p>
+          <div class="t-actions">
+            ${t.status !== 'approved' ? `<form method="POST" action="${actionBase}&action=approve"><button class="btn btn-success btn-sm" type="submit">Approve</button></form>` : ''}
+            ${t.status !== 'rejected' ? `<form method="POST" action="${actionBase}&action=reject"><button class="btn btn-secondary btn-sm" type="submit">Reject</button></form>` : ''}
+            <form method="POST" action="${actionBase}&action=star"><button class="btn btn-ghost btn-sm" type="submit">${t.starred ? 'Unstar' : '\u2606 Star'}</button></form>
+            <form method="POST" action="${actionBase}&action=delete" onsubmit="return confirm('Delete this testimonial?')"><button class="btn btn-ghost btn-sm" style="color:var(--danger)" type="submit">Delete</button></form>
+          </div>
+        </div>`;
+      }).join("")
+    }
+  </div>
+  `);
+}
+
+// ======================== SETTINGS ========================
+
+export function settingsPage(space: Space, key: string, success?: string, error?: string): string {
+  return appLayout(`Settings - ${space.name}`, `
+  <div class="container" style="max-width:560px;padding-top:2rem;padding-bottom:4rem">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+      <h1 style="font-size:1.5rem;font-weight:800;letter-spacing:-0.02em">Settings</h1>
+      <a href="/manage/${esc(space.slug)}?key=${esc(key)}" class="btn btn-secondary btn-sm">&larr; Back</a>
+    </div>
+
+    ${success ? `<div class="alert alert-success">${esc(success)}</div>` : ""}
+    ${error ? `<div class="alert alert-error">${esc(error)}</div>` : ""}
+
+    <form method="POST" action="/manage/${esc(space.slug)}/settings?key=${esc(key)}" class="card">
+      <div class="form-group">
+        <label class="form-label">Space Name</label>
+        <input type="text" name="name" class="form-input" value="${esc(space.name)}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <input type="text" name="description" class="form-input" value="${esc(space.description || "")}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Website URL</label>
+        <input type="url" name="website_url" class="form-input" value="${esc(space.website_url || "")}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Logo URL</label>
+        <input type="url" name="logo_url" class="form-input" value="${esc(space.logo_url || "")}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Wall Theme</label>
+        <select name="theme" class="form-input" style="appearance:auto;cursor:pointer">
+          <option value="light"${space.theme === 'light' ? ' selected' : ''}>Light</option>
+          <option value="dark"${space.theme === 'dark' ? ' selected' : ''}>Dark</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%">Save Settings</button>
+    </form>
+  </div>
+  `);
+}
+
+// ======================== 404 ========================
+
+export function notFoundPage(): string {
+  return landingLayout("Not Found - TestiWall", `
+  <div style="text-align:center;padding:6rem 2rem">
+    <div style="font-size:4rem;opacity:0.2;font-weight:900;margin-bottom:0.5rem">404</div>
+    <h2 style="font-size:1.25rem;font-weight:700;margin-bottom:0.5rem">Page not found</h2>
+    <p style="color:var(--text-3);margin-bottom:1.5rem">The page you're looking for doesn't exist.</p>
+    <a href="/" class="btn btn-primary">Back to Home</a>
+  </div>
+  `);
+}
