@@ -47,6 +47,13 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_spaces_slug ON spaces(slug);
 `);
 
+// Schema migrations for new features
+try { db.exec("ALTER TABLE testimonials ADD COLUMN tags TEXT DEFAULT '[]'"); } catch {}
+try { db.exec("ALTER TABLE testimonials ADD COLUMN video_url TEXT"); } catch {}
+try { db.exec("ALTER TABLE spaces ADD COLUMN view_count INTEGER DEFAULT 0"); } catch {}
+try { db.exec("ALTER TABLE spaces ADD COLUMN webhook_url TEXT"); } catch {}
+try { db.exec("ALTER TABLE spaces ADD COLUMN custom_questions TEXT DEFAULT '[]'"); } catch {}
+
 export interface Space {
   id: number;
   slug: string;
@@ -60,6 +67,9 @@ export interface Space {
   accent_color: string;
   max_testimonials: number;
   show_branding: number;
+  view_count: number;
+  webhook_url: string | null;
+  custom_questions: string;
   created_at: string;
 }
 
@@ -75,6 +85,8 @@ export interface Testimonial {
   source: string;
   status: string;
   starred: number;
+  tags: string;
+  video_url: string | null;
   created_at: string;
 }
 
@@ -193,6 +205,48 @@ export function deleteTestimonial(id: number): void {
 
 export function getTestimonialById(id: number): Testimonial | null {
   return db.query("SELECT * FROM testimonials WHERE id = ?").get(id) as Testimonial | null;
+}
+
+// ========== Analytics ==========
+
+export function incrementViewCount(spaceId: number): void {
+  db.query("UPDATE spaces SET view_count = view_count + 1 WHERE id = ?").run(spaceId);
+}
+
+export function getAverageRating(spaceId: number): { avg: number; count: number } {
+  const row = db.query(
+    "SELECT ROUND(AVG(rating), 1) as avg, COUNT(*) as count FROM testimonials WHERE space_id = ? AND status = 'approved'"
+  ).get(spaceId) as any;
+  return { avg: row.avg || 0, count: row.count || 0 };
+}
+
+export function getLatestApprovedTestimonials(spaceId: number, limit = 5): Testimonial[] {
+  return db.query(
+    "SELECT * FROM testimonials WHERE space_id = ? AND status = 'approved' ORDER BY created_at DESC LIMIT ?"
+  ).all(spaceId, limit) as Testimonial[];
+}
+
+// ========== Webhook ==========
+
+export async function fireWebhook(space: Space, testimonial: Testimonial): Promise<void> {
+  if (!space.webhook_url) return;
+  try {
+    await fetch(space.webhook_url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        event: "testimonial.new",
+        space: { name: space.name, slug: space.slug },
+        testimonial: {
+          author_name: testimonial.author_name,
+          author_company: testimonial.author_company,
+          rating: testimonial.rating,
+          text: testimonial.text,
+          created_at: testimonial.created_at,
+        },
+      }),
+    });
+  } catch {}
 }
 
 // ========== Stats ==========

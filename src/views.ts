@@ -572,10 +572,11 @@ document.getElementById('starSelect')?.addEventListener('click',function(e){
 function wallCard(t: Testimonial): string {
   const authorLine = [t.author_role, t.author_company].filter(Boolean).join(" @ ");
   return `<div class="wall-card${t.starred ? " starred" : ""}">
+    <div class="wall-card-quote">\u201C</div>
     <div style="margin-bottom:0.75rem">${stars(t.rating)}</div>
-    <p class="wall-text">&ldquo;${esc(t.text)}&rdquo;</p>
+    <p class="wall-text">${esc(t.text)}</p>
     <div class="wall-author">
-      ${avatar(t.author_name, t.author_avatar_url, 40)}
+      ${avatar(t.author_name, t.author_avatar_url, 44)}
       <div>
         <div class="wall-author-name">${esc(t.author_name)}</div>
         ${authorLine ? `<div class="wall-author-role">${esc(authorLine)}</div>` : ""}
@@ -586,21 +587,24 @@ function wallCard(t: Testimonial): string {
 
 const WALL_CSS = `
   .wall-grid { columns: 3; column-gap: 1.25rem; }
-  .wall-card { break-inside: avoid; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.25rem; transition: all 0.25s; animation: fadeUp 0.5s ease both; }
-  .wall-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
-  .wall-card.starred { border-color: #F59E0B; box-shadow: 0 0 0 1px rgba(245,158,11,0.2), 0 4px 12px rgba(245,158,11,0.08); }
-  .wall-text { color: var(--text-2); font-size: 0.9375rem; line-height: 1.7; margin-bottom: 1rem; }
-  .wall-author { display: flex; align-items: center; gap: 0.75rem; }
+  .wall-card { position: relative; break-inside: avoid; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.75rem; margin-bottom: 1.25rem; transition: all 0.3s cubic-bezier(.4,0,.2,1); animation: fadeUp 0.5s ease both; overflow: hidden; }
+  .wall-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); border-color: var(--border-2, var(--border)); }
+  .wall-card.starred { border-color: rgba(245,158,11,0.4); background: linear-gradient(135deg, rgba(245,158,11,0.03) 0%, transparent 60%); }
+  .wall-card.starred::after { content:''; position:absolute; top:0; right:0; width:0; height:0; border-top:24px solid rgba(245,158,11,0.6); border-left:24px solid transparent; }
+  .wall-card-quote { position: absolute; top: 8px; right: 16px; font-size: 4rem; font-family: Georgia, serif; color: var(--primary, #7C3AED); opacity: 0.07; line-height: 1; pointer-events: none; }
+  .wall-text { color: var(--text-2); font-size: 0.9375rem; line-height: 1.75; margin-bottom: 1.25rem; position: relative; }
+  .wall-author { display: flex; align-items: center; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--border); }
   .wall-author-name { font-weight: 600; font-size: 0.875rem; color: var(--text); }
   .wall-author-role { font-size: 0.8125rem; color: var(--text-4); }
-  @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
   @media (max-width:900px) { .wall-grid { columns: 2; } }
   @media (max-width:600px) { .wall-grid { columns: 1; } }
 
-  .wall-dark { --bg: #0F172A; --surface: #1E293B; --text: #F1F5F9; --text-2: #CBD5E1; --text-3: #94A3B8; --text-4: #64748B; --border: #334155; }
+  .wall-dark { --bg: #0F172A; --surface: #1E293B; --text: #F1F5F9; --text-2: #CBD5E1; --text-3: #94A3B8; --text-4: #64748B; --border: #334155; --border-2: #475569; }
   .wall-dark .wall-card { background: var(--surface); border-color: var(--border); }
-  .wall-dark .wall-card:hover { box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
-  .wall-dark .wall-card.starred { border-color: #F59E0B; box-shadow: 0 0 0 1px rgba(245,158,11,0.3), 0 4px 12px rgba(245,158,11,0.1); }
+  .wall-dark .wall-card:hover { box-shadow: 0 12px 40px rgba(0,0,0,0.4); border-color: var(--border-2); }
+  .wall-dark .wall-card.starred { border-color: rgba(245,158,11,0.4); background: linear-gradient(135deg, rgba(245,158,11,0.05) 0%, transparent 60%); }
+  .wall-dark .wall-card-quote { opacity: 0.1; }
 `;
 
 export function wallPage(space: Space, testimonials: Testimonial[]): string {
@@ -708,14 +712,47 @@ export function managePage(
 
     <div class="links-grid">
       <div class="card" style="padding:1rem">
-        <div style="font-size:0.75rem;font-weight:600;color:var(--text-4);text-transform:uppercase;margin-bottom:0.5rem">Collection Form</div>
+        <div style="font-size:0.75rem;font-weight:600;color:var(--text-4);text-transform:uppercase;margin-bottom:0.5rem">\u{1F4DD} Collection Form</div>
         <div class="copy-wrap"><input class="copy-input" value="${esc(collectUrl)}" readonly><button class="copy-btn" type="button">Copy</button></div>
       </div>
       <div class="card" style="padding:1rem">
-        <div style="font-size:0.75rem;font-weight:600;color:var(--text-4);text-transform:uppercase;margin-bottom:0.5rem">Embed Code</div>
-        <div class="copy-wrap"><input class="copy-input" value="${esc(embedCode)}" readonly><button class="copy-btn" type="button">Copy</button></div>
+        <div style="font-size:0.75rem;font-weight:600;color:var(--text-4);text-transform:uppercase;margin-bottom:0.5rem">\u{1F49C} Wall of Love</div>
+        <div class="copy-wrap"><input class="copy-input" value="${esc(wallUrl)}" readonly><button class="copy-btn" type="button">Copy</button></div>
       </div>
     </div>
+
+    <details class="card" style="padding:1rem;margin-bottom:2rem;cursor:pointer">
+      <summary style="font-weight:700;font-size:0.9375rem;margin-bottom:0.75rem;list-style:none;display:flex;align-items:center;gap:0.5rem">
+        <span>\u{1F4E6}</span> Embed Widgets <span style="font-size:0.75rem;color:var(--text-4);font-weight:500">(5 types)</span>
+      </summary>
+      <div style="display:grid;gap:0.75rem;margin-top:0.75rem">
+        <div>
+          <div style="font-size:0.75rem;font-weight:600;color:var(--primary);margin-bottom:0.375rem">Masonry Wall (default)</div>
+          <div class="copy-wrap"><input class="copy-input" value="${esc(embedCode)}" readonly><button class="copy-btn" type="button">Copy</button></div>
+        </div>
+        <div>
+          <div style="font-size:0.75rem;font-weight:600;color:var(--primary);margin-bottom:0.375rem">Carousel Slider</div>
+          <div class="copy-wrap"><input class="copy-input" value="${esc(`<iframe src="${baseUrl}/embed/${space.slug}?type=carousel" style="border:none;width:100%;height:400px" loading="lazy"></iframe>`)}" readonly><button class="copy-btn" type="button">Copy</button></div>
+        </div>
+        <div>
+          <div style="font-size:0.75rem;font-weight:600;color:var(--primary);margin-bottom:0.375rem">Marquee Ticker</div>
+          <div class="copy-wrap"><input class="copy-input" value="${esc(`<iframe src="${baseUrl}/embed/${space.slug}?type=marquee" style="border:none;width:100%;height:200px" loading="lazy"></iframe>`)}" readonly><button class="copy-btn" type="button">Copy</button></div>
+        </div>
+        <div>
+          <div style="font-size:0.75rem;font-weight:600;color:var(--primary);margin-bottom:0.375rem">Hero Quote</div>
+          <div class="copy-wrap"><input class="copy-input" value="${esc(`<iframe src="${baseUrl}/embed/${space.slug}?type=hero" style="border:none;width:100%;height:350px" loading="lazy"></iframe>`)}" readonly><button class="copy-btn" type="button">Copy</button></div>
+        </div>
+        <div>
+          <div style="font-size:0.75rem;font-weight:600;color:var(--primary);margin-bottom:0.375rem">Rating Badge</div>
+          <div class="copy-wrap"><input class="copy-input" value="${esc(`<iframe src="${baseUrl}/embed/${space.slug}?type=badge" style="border:none;width:250px;height:120px" loading="lazy"></iframe>`)}" readonly><button class="copy-btn" type="button">Copy</button></div>
+        </div>
+        <div>
+          <div style="font-size:0.75rem;font-weight:600;color:var(--primary);margin-bottom:0.375rem">FOMO Popup (JavaScript)</div>
+          <div class="copy-wrap"><input class="copy-input" value="${esc(`<script src="${baseUrl}/widget.js?slug=${space.slug}" defer></script>`)}" readonly><button class="copy-btn" type="button">Copy</button></div>
+        </div>
+      </div>
+      <p style="font-size:0.8125rem;color:var(--text-4);margin-top:0.75rem">Add <code style="background:#F3F4F6;padding:0.1rem 0.3rem;border-radius:3px;font-size:0.75rem">&amp;theme=dark</code> to any URL for dark mode.</p>
+    </details>
 
     <div class="filter-tabs">
       <a href="/manage/${esc(space.slug)}?key=${esc(key)}" class="filter-tab${!filter ? ' active' : ''}">All (${counts.total})</a>
