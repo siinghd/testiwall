@@ -239,236 +239,203 @@ const DEMO_TESTIMONIALS = [
 ];
 
 function demoCard(t: typeof DEMO_TESTIMONIALS[0], i: number): string {
-  return `<div class="wall-card" style="animation-delay:${i * 0.1}s">
+  return `<div class="wall-card" style="animation-delay:${i * 0.08}s">
     <span class="qm">\u201C</span>
-    <div style="margin-bottom:1rem">${stars(t.rating, 18)}</div>
-    <p style="color:var(--text-2);font-size:0.9375rem;line-height:1.75;margin-bottom:1.25rem">${esc(t.text)}</p>
-    <div style="display:flex;align-items:center;gap:0.875rem;padding-top:1rem;border-top:1.5px solid var(--border)">
-      ${avatar(t.name, null, 44)}
+    <div style="margin-bottom:1rem">${stars(t.rating, 16)}</div>
+    <p class="wc-text">${esc(t.text)}</p>
+    <div class="wc-author">
+      ${avatar(t.name, null, 40)}
       <div>
-        <div style="font-weight:700;font-size:0.9rem;color:var(--text);letter-spacing:-0.01em">${esc(t.name)}</div>
-        <div style="font-size:0.8125rem;color:var(--text-4)">${esc(t.role)} @ ${esc(t.company)}</div>
+        <div class="wc-name">${esc(t.name)}</div>
+        <div class="wc-role">${esc(t.role)} &middot; ${esc(t.company)}</div>
       </div>
     </div>
   </div>`;
 }
 
 export function landingPage(): string {
-  return landingLayout("TestiWall - Beautiful Testimonials & Social Proof", `
+  return landingLayout("TestiWall - Collect & Showcase Testimonials", `
   <style>
-    /* === HERO === */
-    .hero { position: relative; padding: 7rem 0 5rem; text-align: center; overflow: hidden; background: #0C0614; color: #F5F0FF; }
-    .hero::before { content:''; position:absolute; top:-40%; left:-20%; width:140%; height:180%;
-      background: radial-gradient(ellipse at 25% 50%, rgba(124,58,237,0.25) 0%, transparent 50%),
-                  radial-gradient(ellipse at 75% 30%, rgba(236,72,153,0.18) 0%, transparent 50%),
-                  radial-gradient(ellipse at 50% 100%, rgba(249,115,22,0.1) 0%, transparent 40%);
-      animation: heroShift 20s ease-in-out infinite; pointer-events:none; }
-    @keyframes heroShift { 0%,100%{transform:translate(0,0)} 33%{transform:translate(-2%,1%)} 66%{transform:translate(1%,-2%)} }
-    .hero .container { position:relative; z-index:1; }
-    .hero-pill { display:inline-flex; align-items:center; gap:0.5rem; padding:0.4rem 1rem; border-radius:100px;
-      background:rgba(124,58,237,0.15); border:1px solid rgba(124,58,237,0.25);
-      font-size:0.8125rem; font-weight:500; color:#C4B5FD; margin-bottom:2rem; }
-    .hero-pill-dot { width:7px; height:7px; border-radius:50%; background:#10B981; animation:pulse 2s infinite; }
-    @keyframes pulse { 0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(16,185,129,0.4)} 50%{opacity:.7;box-shadow:0 0 0 6px rgba(16,185,129,0)} }
-    .hero h1 { font-size: clamp(2.75rem, 6.5vw, 4.5rem); font-weight: 900; letter-spacing: -0.04em; line-height: 1.08; margin-bottom: 1.25rem; }
-    .hero h1 .grad { background: linear-gradient(135deg, #A78BFA 0%, #EC4899 50%, #F97316 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
-    .hero p { font-size: 1.25rem; color: #A599B5; max-width: 540px; margin: 0 auto 2.5rem; line-height: 1.75; }
-    .hero-btns { display:flex; gap:0.875rem; justify-content:center; flex-wrap:wrap; margin-bottom:3rem; }
-    .hero .btn-primary { background: linear-gradient(135deg, #7C3AED, #9333EA); box-shadow: 0 4px 20px rgba(124,58,237,0.4), 0 0 0 1px rgba(255,255,255,0.08) inset; padding:0.9rem 2.25rem; font-size:1.0625rem; border-radius:var(--radius); }
-    .hero .btn-primary:hover { box-shadow: 0 8px 32px rgba(124,58,237,0.5), 0 0 0 1px rgba(255,255,255,0.1) inset; }
-    .hero .btn-secondary { background:rgba(255,255,255,0.06); border:1.5px solid rgba(255,255,255,0.12); color:#E0D4F5; padding:0.9rem 2.25rem; font-size:1.0625rem; border-radius:var(--radius); }
-    .hero .btn-secondary:hover { background:rgba(255,255,255,0.1); border-color:rgba(255,255,255,0.2); color:#fff; }
-    .hero-stats { display:flex; justify-content:center; gap:3.5rem; }
-    .hero-stat-val { font-size:1.5rem; font-weight:800; color:#E8E0F0; }
-    .hero-stat-lbl { font-size:0.8125rem; color:#7C6F92; margin-top:0.125rem; }
+    body { background: #08070B; color: #EDEDEF; }
+    footer { background: #08070B; border-color: rgba(255,255,255,0.06); color: #5C5F66; }
+    footer a { color: #8A8F98; }
 
-    /* === DEMO === */
-    .demo-section { padding: 5rem 0; background: var(--bg-alt); }
-    .section-label { display:inline-block; font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--primary); background:var(--primary-light); padding:0.3rem 0.875rem; border-radius:100px; margin-bottom:1rem; }
-    .section-title { font-size: clamp(1.5rem,3vw,2rem); font-weight:800; letter-spacing:-0.03em; margin-bottom:0.5rem; }
-    .section-desc { color:var(--text-3); font-size:1.0625rem; margin-bottom:2.5rem; }
-    .wall-grid { columns: 3; column-gap: 1.5rem; }
-    .wall-card { break-inside:avoid; background:var(--surface); border:1.5px solid var(--border); border-radius:var(--radius-lg); padding:1.75rem; margin-bottom:1.5rem; transition:all 0.3s cubic-bezier(.4,0,.2,1); animation:fadeUp 0.6s ease both; position:relative; overflow:hidden; }
-    .wall-card:hover { transform:translateY(-4px); box-shadow:var(--shadow-xl); border-color:var(--border-2); }
-    .wall-card .qm { position:absolute; top:4px; right:14px; font-size:4.5rem; font-family:Georgia,serif; color:var(--primary); opacity:0.06; line-height:1; pointer-events:none; }
-    @media (max-width:900px) { .wall-grid { columns: 2; } }
-    @media (max-width:600px) { .wall-grid { columns: 1; } }
+    /* Grain overlay */
+    body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:9999;
+      opacity:0.025; mix-blend-mode:overlay;
+      background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+    /* Reveal animation */
+    .reveal { opacity:0; transform:translateY(32px); transition: opacity 0.8s cubic-bezier(.16,1,.3,1), transform 0.8s cubic-bezier(.16,1,.3,1); }
+    .reveal.visible { opacity:1; transform:translateY(0); }
+
+    /* === HERO === */
+    .hero { min-height:100vh; display:flex; align-items:center; justify-content:center; text-align:center; position:relative; overflow:hidden; padding:8rem 0; }
+    .hero::before { content:''; position:absolute; inset:0;
+      background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(139,92,246,0.18) 0%, transparent 60%),
+                  radial-gradient(ellipse 60% 40% at 80% 50%, rgba(236,72,153,0.07) 0%, transparent 50%),
+                  radial-gradient(ellipse 50% 60% at 20% 80%, rgba(59,130,246,0.05) 0%, transparent 50%);
+      pointer-events:none; }
+    .hero::after { content:''; position:absolute; bottom:0; left:0; right:0; height:160px;
+      background:linear-gradient(to top, #08070B, transparent); pointer-events:none; z-index:1; }
+    .hero .container { position:relative; z-index:2; }
+    .hero-tag { display:inline-flex; align-items:center; gap:0.5rem; padding:0.35rem 0.9rem; border-radius:100px;
+      border:1px solid rgba(255,255,255,0.08); background:rgba(255,255,255,0.03);
+      font-size:0.8125rem; font-weight:500; color:#8A8F98; margin-bottom:2.5rem; letter-spacing:0.01em; }
+    .hero-tag-dot { width:6px; height:6px; border-radius:50%; background:#10B981; box-shadow:0 0 8px rgba(16,185,129,0.5); }
+    .hero h1 { font-size:clamp(3rem, 8vw, 5.5rem); font-weight:800; letter-spacing:-0.045em; line-height:1.05; margin-bottom:1.5rem; color:#EDEDEF; }
+    .hero h1 em { font-style:normal; background:linear-gradient(135deg, #A78BFA, #C084FC); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+    .hero-sub { font-size:clamp(1.0625rem, 2vw, 1.25rem); color:#6E7179; max-width:480px; margin:0 auto 2.5rem; line-height:1.7; font-weight:400; }
+    .hero-btns { display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap; }
+    .hero-btn-p { padding:0.85rem 2rem; border-radius:10px; font-size:0.9375rem; font-weight:600; color:#fff; background:#fff; color:#08070B; border:none; cursor:pointer; transition:all 0.2s; text-decoration:none; display:inline-flex; align-items:center; gap:0.4rem; }
+    .hero-btn-p:hover { background:#EDEDEF; color:#08070B; transform:translateY(-1px); box-shadow:0 8px 32px rgba(255,255,255,0.1); }
+    .hero-btn-s { padding:0.85rem 2rem; border-radius:10px; font-size:0.9375rem; font-weight:600; color:#8A8F98; background:transparent; border:1px solid rgba(255,255,255,0.1); cursor:pointer; transition:all 0.2s; text-decoration:none; }
+    .hero-btn-s:hover { color:#EDEDEF; border-color:rgba(255,255,255,0.2); background:rgba(255,255,255,0.04); }
+
+    /* === WALL DEMO === */
+    .demo-section { padding:8rem 0; position:relative; }
+    .demo-section::before { content:''; position:absolute; top:0; left:50%; transform:translateX(-50%); width:1px; height:80px; background:linear-gradient(to bottom, transparent, rgba(139,92,246,0.3), transparent); }
+    .stitle { font-size:0.75rem; font-weight:600; text-transform:uppercase; letter-spacing:0.1em; color:#8B5CF6; margin-bottom:1rem; }
+    .section-h { font-size:clamp(1.5rem, 3.5vw, 2.5rem); font-weight:800; letter-spacing:-0.035em; margin-bottom:0.625rem; color:#EDEDEF; }
+    .section-p { color:#5C5F66; font-size:1.0625rem; margin-bottom:3rem; line-height:1.7; }
+    .wall-grid { columns:3; column-gap:1.25rem; }
+    .wall-card { break-inside:avoid; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:16px; padding:1.75rem; margin-bottom:1.25rem; transition:all 0.35s cubic-bezier(.16,1,.3,1); position:relative; backdrop-filter:blur(8px); }
+    .wall-card:hover { border-color:rgba(139,92,246,0.3); transform:translateY(-4px); box-shadow:0 16px 48px rgba(0,0,0,0.3), 0 0 0 1px rgba(139,92,246,0.1); }
+    .wall-card .qm { position:absolute; top:6px; right:16px; font-size:4rem; font-family:Georgia,serif; color:#8B5CF6; opacity:0.07; line-height:1; }
+    .wc-text { color:#9EA2AB; font-size:0.9375rem; line-height:1.75; margin-bottom:1.25rem; }
+    .wc-author { display:flex; align-items:center; gap:0.75rem; padding-top:1rem; border-top:1px solid rgba(255,255,255,0.06); }
+    .wc-name { font-weight:600; font-size:0.875rem; color:#CDCFD3; }
+    .wc-role { font-size:0.8125rem; color:#5C5F66; }
+    @media(max-width:900px){.wall-grid{columns:2}}@media(max-width:600px){.wall-grid{columns:1}}
 
     /* === FEATURES === */
-    .features-section { padding: 5rem 0; }
-    .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
-    .feature-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 2.25rem; transition: all 0.3s; position:relative; overflow:hidden; }
-    .feature-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg, var(--primary), var(--accent-pink)); opacity:0; transition:opacity 0.3s; }
-    .feature-card:hover { border-color:var(--primary); box-shadow:var(--shadow-lg); transform:translateY(-3px); }
-    .feature-card:hover::before { opacity:1; }
-    .feature-icon { width:52px; height:52px; border-radius:var(--radius); background:linear-gradient(135deg, var(--primary-100), var(--primary-light)); display:flex; align-items:center; justify-content:center; font-size:1.5rem; margin-bottom:1.25rem; }
-    .feature-card h3 { font-size:1.0625rem; font-weight:700; margin-bottom:0.5rem; letter-spacing:-0.01em; }
-    .feature-card p { font-size:0.9375rem; color:var(--text-3); line-height:1.65; }
+    .feat-section { padding:8rem 0; }
+    .feat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:rgba(255,255,255,0.04); border-radius:20px; overflow:hidden; border:1px solid rgba(255,255,255,0.06); }
+    .feat-card { background:#0D0C11; padding:2.5rem; transition:all 0.3s; }
+    .feat-card:hover { background:#121118; }
+    .feat-ico { font-size:1.625rem; margin-bottom:1.25rem; }
+    .feat-card h3 { font-size:1rem; font-weight:700; margin-bottom:0.5rem; color:#CDCFD3; letter-spacing:-0.01em; }
+    .feat-card p { font-size:0.9rem; color:#5C5F66; line-height:1.65; }
+    @media(max-width:768px){.feat-grid{grid-template-columns:1fr}}
 
-    /* === HOW IT WORKS === */
-    .how-section { padding:5rem 0; background: var(--bg-alt); }
-    .steps-row { display:flex; gap:2.5rem; justify-content:center; flex-wrap:wrap; }
-    .step { text-align:center; flex:1; min-width:220px; max-width:320px; }
-    .step-num { width:48px; height:48px; border-radius:50%; background:linear-gradient(135deg, #7C3AED, #9333EA); color:#fff; font-weight:800; font-size:1.125rem; display:flex; align-items:center; justify-content:center; margin:0 auto 1.25rem; box-shadow:0 4px 16px rgba(124,58,237,0.3); }
-    .step h3 { font-size:1.0625rem; font-weight:700; margin-bottom:0.375rem; }
-    .step p { font-size:0.9375rem; color:var(--text-3); line-height:1.6; }
-    .step-arrow { display:flex; align-items:center; padding-top:1.5rem; color:var(--border-2); }
+    /* === HOW === */
+    .how-section { padding:8rem 0; }
+    .steps-row { display:flex; gap:0; justify-content:center; flex-wrap:wrap; max-width:900px; margin:0 auto; }
+    .step { flex:1; min-width:200px; text-align:center; padding:0 2rem; position:relative; }
+    .step:not(:last-child)::after { content:''; position:absolute; top:24px; right:-1px; width:calc(100% - 80px); height:1px; background:linear-gradient(90deg,rgba(139,92,246,0.3),rgba(255,255,255,0.06)); left:calc(50% + 28px); }
+    .step-n { width:48px; height:48px; border-radius:50%; background:rgba(139,92,246,0.12); border:1px solid rgba(139,92,246,0.2); color:#A78BFA; font-weight:800; font-size:1.125rem; display:flex; align-items:center; justify-content:center; margin:0 auto 1.25rem; }
+    .step h3 { font-size:1rem; font-weight:700; color:#CDCFD3; margin-bottom:0.375rem; }
+    .step p { font-size:0.875rem; color:#5C5F66; line-height:1.6; }
 
     /* === PRICING === */
-    .pricing-section { padding:5rem 0; }
-    .pricing-grid { display:grid; grid-template-columns:1fr 1fr; gap:1.75rem; max-width:740px; margin:0 auto; }
-    .pricing-card { background:var(--surface); border:1.5px solid var(--border); border-radius:var(--radius-xl); padding:2.5rem; transition:all 0.3s; }
-    .pricing-card:hover { box-shadow:var(--shadow-lg); }
-    .pricing-card.featured { border-color:var(--primary); box-shadow:0 0 0 1px var(--primary), var(--shadow-xl), var(--glow); position:relative; background:linear-gradient(180deg, #FAF5FF 0%, #FFFFFF 40%); }
-    .pricing-badge { position:absolute; top:-13px; left:50%; transform:translateX(-50%); background:linear-gradient(135deg, #7C3AED, #9333EA); color:#fff; font-size:0.75rem; font-weight:700; padding:0.3rem 1rem; border-radius:100px; box-shadow:0 4px 12px rgba(124,58,237,0.3); }
-    .pricing-tier { font-size:0.9375rem; font-weight:700; color:var(--text-3); }
-    .pricing-price { font-size:3rem; font-weight:900; margin:0.5rem 0 0.25rem; letter-spacing:-0.04em; }
-    .pricing-price span { font-size:1rem; font-weight:500; color:var(--text-4); }
-    .pricing-desc { font-size:0.875rem; color:var(--text-4); margin-bottom:1.5rem; }
-    .pricing-list { list-style:none; margin:0 0 2rem; }
-    .pricing-list li { padding:0.5rem 0; font-size:0.9375rem; color:var(--text-2); display:flex; align-items:center; gap:0.625rem; }
-    .pricing-check { width:18px; height:18px; border-radius:50%; background:var(--success-bg); color:var(--success); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-    .pricing-check svg { width:12px; height:12px; }
+    .pricing-section { padding:8rem 0; }
+    .pr-grid { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; max-width:720px; margin:0 auto; }
+    @media(max-width:600px){.pr-grid{grid-template-columns:1fr}}
+    .pr-card { background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:20px; padding:2.5rem; transition:all 0.3s; }
+    .pr-card:hover { border-color:rgba(255,255,255,0.1); }
+    .pr-card.feat { border-color:rgba(139,92,246,0.4); background:rgba(139,92,246,0.04); position:relative; }
+    .pr-badge { position:absolute; top:-12px; left:50%; transform:translateX(-50%); background:linear-gradient(135deg,#7C3AED,#9333EA); color:#fff; font-size:0.75rem; font-weight:700; padding:0.3rem 1rem; border-radius:100px; white-space:nowrap; }
+    .pr-tier { font-size:0.875rem; font-weight:600; color:#5C5F66; text-transform:uppercase; letter-spacing:0.06em; }
+    .pr-price { font-size:3.5rem; font-weight:900; margin:0.375rem 0 0.25rem; letter-spacing:-0.04em; }
+    .pr-price span { font-size:1rem; font-weight:500; color:#5C5F66; }
+    .pr-desc { font-size:0.875rem; color:#5C5F66; margin-bottom:1.75rem; }
+    .pr-list { list-style:none; margin:0 0 2rem; }
+    .pr-list li { padding:0.45rem 0; font-size:0.9rem; color:#8A8F98; display:flex; align-items:center; gap:0.625rem; }
+    .pr-list li::before { content:'\\2713'; font-size:0.75rem; color:#10B981; font-weight:700; }
+    .pr-btn { display:block; text-align:center; padding:0.8rem; border-radius:10px; font-weight:600; font-size:0.9rem; transition:all 0.2s; text-decoration:none; }
+    .pr-btn-o { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#CDCFD3; }
+    .pr-btn-o:hover { background:rgba(255,255,255,0.1); color:#fff; }
+    .pr-btn-f { background:#fff; color:#08070B; border:none; }
+    .pr-btn-f:hover { background:#EDEDEF; transform:translateY(-1px); box-shadow:0 8px 24px rgba(255,255,255,0.08); }
 
     /* === CTA === */
-    .cta-section { text-align:center; padding:6rem 0; position:relative; overflow:hidden; background:#0C0614; color:#F5F0FF; }
-    .cta-section::before { content:''; position:absolute; top:-50%; left:-30%; width:160%; height:200%;
-      background:radial-gradient(ellipse at 40% 60%, rgba(124,58,237,0.2) 0%, transparent 50%),
-                 radial-gradient(ellipse at 70% 40%, rgba(236,72,153,0.12) 0%, transparent 50%);
-      pointer-events:none; }
-    .cta-section .container { position:relative; z-index:1; }
-    .cta-section h2 { font-size:clamp(1.75rem,4vw,2.75rem); font-weight:900; letter-spacing:-0.03em; margin-bottom:1rem; }
-    .cta-section p { color:#A599B5; font-size:1.125rem; margin-bottom:2rem; max-width:480px; margin-left:auto; margin-right:auto; }
+    .cta-section { padding:10rem 0; text-align:center; position:relative; }
+    .cta-section::before { content:''; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:600px; height:400px;
+      background:radial-gradient(ellipse, rgba(139,92,246,0.12) 0%, transparent 70%); pointer-events:none; }
+    .cta-section h2 { font-size:clamp(2rem,5vw,3.5rem); font-weight:900; letter-spacing:-0.04em; line-height:1.1; margin-bottom:1.25rem; position:relative; }
+    .cta-section p { color:#5C5F66; font-size:1.0625rem; margin-bottom:2.5rem; position:relative; }
   </style>
 
   <section class="hero">
     <div class="container">
-      <div class="hero-pill"><span class="hero-pill-dot"></span> Open source &middot; Free forever</div>
-      <h1>Collect testimonials.<br>Build <span class="grad">social proof.</span></h1>
-      <p>The open-source platform to collect, manage, and showcase customer testimonials with a stunning Wall of Love.</p>
+      <div class="hero-tag"><span class="hero-tag-dot"></span> Open source &middot; Self-hostable &middot; Free</div>
+      <h1>Collect testimonials.<br>Showcase <em>social proof.</em></h1>
+      <p class="hero-sub">The open-source platform to collect, curate, and embed customer testimonials. Beautiful widgets. Zero vendor lock-in.</p>
       <div class="hero-btns">
-        <a href="/new" class="btn btn-primary btn-lg">Create Your Wall &rarr;</a>
-        <a href="#demo" class="btn btn-secondary btn-lg">See Demo</a>
-      </div>
-      <div class="hero-stats">
-        <div><div class="hero-stat-val">6</div><div class="hero-stat-lbl">Widget types</div></div>
-        <div><div class="hero-stat-val">100%</div><div class="hero-stat-lbl">Open source</div></div>
-        <div><div class="hero-stat-val">$0</div><div class="hero-stat-lbl">Self-hosted</div></div>
+        <a href="/new" class="hero-btn-p">Get Started <span>&rarr;</span></a>
+        <a href="#demo" class="hero-btn-s">See Demo</a>
       </div>
     </div>
   </section>
 
   <section class="demo-section" id="demo">
     <div class="container" style="text-align:center">
-      <span class="section-label">Wall of Love</span>
-      <h2 class="section-title">See it in action</h2>
-      <p class="section-desc">This is how your customer testimonials will look. Beautiful, responsive, and fully customizable.</p>
-      <div class="wall-grid" style="text-align:left">
+      <div class="reveal">
+        <div class="stitle">Wall of Love</div>
+        <h2 class="section-h">Your testimonials, beautifully displayed</h2>
+        <p class="section-p">Masonry layout. Animated. Dark & light themes. Six embed widget types.</p>
+      </div>
+      <div class="wall-grid reveal" style="text-align:left">
         ${DEMO_TESTIMONIALS.map(demoCard).join("")}
       </div>
     </div>
   </section>
 
-  <section class="features-section" id="features">
+  <section class="feat-section" id="features">
     <div class="container" style="text-align:center">
-      <span class="section-label">Features</span>
-      <h2 class="section-title">Everything you need to collect & showcase love</h2>
-      <p class="section-desc">From collection to embedding, TestiWall handles the entire testimonial workflow.</p>
-      <div class="features-grid" style="text-align:left">
-        <div class="feature-card">
-          <div class="feature-icon">\u{1F4DD}</div>
-          <h3>Collection Forms</h3>
-          <p>Share a branded link. Customers submit testimonials with star ratings, photos, and video.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">\u{1F49C}</div>
-          <h3>Wall of Love</h3>
-          <p>Beautiful masonry grid. Light and dark themes. Customizable colors, fonts, and CSS.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">\u{1F3AF}</div>
-          <h3>6 Widget Types</h3>
-          <p>Masonry wall, carousel slider, marquee ticker, hero quote, rating badge, and FOMO popup.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">\u{1F4F1}</div>
-          <h3>Social Import</h3>
-          <p>Import testimonials from Twitter/X with one click. Paste a URL, we extract everything.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">\u{1F4CA}</div>
-          <h3>Dashboard & Analytics</h3>
-          <p>Moderate, bulk-approve, export CSV, and track wall views. Full control from one dashboard.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">\u{1F513}</div>
-          <h3>100% Open Source</h3>
-          <p>Self-host for free. MIT licensed. REST API included. Your data, your rules.</p>
-        </div>
+      <div class="reveal">
+        <div class="stitle">Features</div>
+        <h2 class="section-h">Everything you need</h2>
+        <p class="section-p">From collection to embedding. One platform, zero compromises.</p>
+      </div>
+      <div class="feat-grid reveal">
+        <div class="feat-card"><div class="feat-ico">\u{1F4DD}</div><h3>Collection Forms</h3><p>Shareable links. Star ratings. Photo & video support. Custom questions.</p></div>
+        <div class="feat-card"><div class="feat-ico">\u{1F49C}</div><h3>Wall of Love</h3><p>Masonry grid. Light & dark themes. Custom colors, fonts, and CSS.</p></div>
+        <div class="feat-card"><div class="feat-ico">\u{1F3AF}</div><h3>6 Widget Types</h3><p>Wall, carousel, marquee, hero quote, rating badge, FOMO popup.</p></div>
+        <div class="feat-card"><div class="feat-ico">\u{1F517}</div><h3>Social Import</h3><p>Paste a Twitter/X URL. We extract the testimonial automatically.</p></div>
+        <div class="feat-card"><div class="feat-ico">\u{1F4CA}</div><h3>Analytics</h3><p>View counts. CSV export. Bulk actions. Webhook notifications.</p></div>
+        <div class="feat-card"><div class="feat-ico">\u{1F310}</div><h3>Open Source</h3><p>MIT licensed. REST API. Self-host free. Your data stays yours.</p></div>
       </div>
     </div>
   </section>
 
   <section class="how-section">
     <div class="container" style="text-align:center">
-      <span class="section-label">How it works</span>
-      <h2 class="section-title">Live in 30 seconds</h2>
-      <p class="section-desc">Three steps to your own Wall of Love.</p>
-      <div class="steps-row">
-        <div class="step">
-          <div class="step-num">1</div>
-          <h3>Create a Space</h3>
-          <p>Name your product and get your collection link, wall URL, and embed codes instantly.</p>
-        </div>
-        <div class="step-arrow"><svg width="40" height="2" fill="none"><line x1="0" y1="1" x2="40" y2="1" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/></svg></div>
-        <div class="step">
-          <div class="step-num">2</div>
-          <h3>Collect Testimonials</h3>
-          <p>Share the link or import from Twitter. Watch star ratings and reviews roll in.</p>
-        </div>
-        <div class="step-arrow"><svg width="40" height="2" fill="none"><line x1="0" y1="1" x2="40" y2="1" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/></svg></div>
-        <div class="step">
-          <div class="step-num">3</div>
-          <h3>Embed Anywhere</h3>
-          <p>Drop a carousel, wall, or badge on your site with one line of code. Done.</p>
-        </div>
+      <div class="reveal">
+        <div class="stitle">How it works</div>
+        <h2 class="section-h">Live in 30 seconds</h2>
+        <p class="section-p">Three steps. No credit card. No setup complexity.</p>
+      </div>
+      <div class="steps-row reveal">
+        <div class="step"><div class="step-n">1</div><h3>Create a Space</h3><p>Name your product. Get collection links and embed codes instantly.</p></div>
+        <div class="step"><div class="step-n">2</div><h3>Collect Reviews</h3><p>Share the link or import from Twitter. Reviews roll in automatically.</p></div>
+        <div class="step"><div class="step-n">3</div><h3>Embed Anywhere</h3><p>One line of code. Carousel, wall, badge, or popup. Your choice.</p></div>
       </div>
     </div>
   </section>
 
   <section class="pricing-section" id="pricing">
     <div class="container" style="text-align:center">
-      <span class="section-label">Pricing</span>
-      <h2 class="section-title">Simple, honest pricing</h2>
-      <p class="section-desc">Start free. Upgrade when you need more.</p>
-      <div class="pricing-grid" style="text-align:left">
-        <div class="pricing-card">
-          <div class="pricing-tier">Free</div>
-          <div class="pricing-price">$0<span> /mo</span></div>
-          <p class="pricing-desc">Perfect for getting started</p>
-          <ul class="pricing-list">
-            <li><span class="pricing-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></span>1 space</li>
-            <li><span class="pricing-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></span>50 testimonials</li>
-            <li><span class="pricing-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></span>All 6 widget types</li>
-            <li><span class="pricing-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></span>REST API access</li>
-            <li><span class="pricing-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></span>Social import</li>
-          </ul>
-          <a href="/new" class="btn btn-secondary" style="width:100%">Get Started Free</a>
+      <div class="reveal">
+        <div class="stitle">Pricing</div>
+        <h2 class="section-h">Simple pricing. No surprises.</h2>
+        <p class="section-p">Start free. Scale when you're ready.</p>
+      </div>
+      <div class="pr-grid reveal" style="text-align:left">
+        <div class="pr-card">
+          <div class="pr-tier">Free</div>
+          <div class="pr-price">$0<span> /mo</span></div>
+          <p class="pr-desc">Everything you need to start</p>
+          <ul class="pr-list"><li>1 space</li><li>50 testimonials</li><li>All 6 widgets</li><li>REST API</li><li>Social import</li></ul>
+          <a href="/new" class="pr-btn pr-btn-o">Get Started</a>
         </div>
-        <div class="pricing-card featured">
-          <div class="pricing-badge">Most Popular</div>
-          <div class="pricing-tier" style="color:var(--primary)">Pro</div>
-          <div class="pricing-price">$19<span> /mo</span></div>
-          <p class="pricing-desc">For growing businesses</p>
-          <ul class="pricing-list">
-            <li><span class="pricing-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></span>Unlimited spaces</li>
-            <li><span class="pricing-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></span>Unlimited testimonials</li>
-            <li><span class="pricing-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></span>Custom branding & CSS</li>
-            <li><span class="pricing-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></span>Remove TestiWall badge</li>
-            <li><span class="pricing-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></span>Webhook + email alerts</li>
-            <li><span class="pricing-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></span>Priority support</li>
-          </ul>
-          <a href="/new" class="btn btn-primary" style="width:100%">Start Free Trial &rarr;</a>
+        <div class="pr-card feat">
+          <div class="pr-badge">Popular</div>
+          <div class="pr-tier">Pro</div>
+          <div class="pr-price">$19<span> /mo</span></div>
+          <p class="pr-desc">For teams & growing products</p>
+          <ul class="pr-list"><li>Unlimited spaces</li><li>Unlimited testimonials</li><li>Custom branding & CSS</li><li>Remove TestiWall badge</li><li>Webhook + email alerts</li><li>Priority support</li></ul>
+          <a href="/new" class="pr-btn pr-btn-f">Start Free Trial &rarr;</a>
         </div>
       </div>
     </div>
@@ -476,11 +443,16 @@ export function landingPage(): string {
 
   <section class="cta-section">
     <div class="container">
-      <h2>Ready to showcase<br>customer love?</h2>
-      <p>Create your Wall of Love in 30 seconds. No credit card required.</p>
-      <a href="/new" class="btn btn-primary btn-lg" style="background:linear-gradient(135deg,#7C3AED,#9333EA);box-shadow:0 4px 20px rgba(124,58,237,0.4),0 0 0 1px rgba(255,255,255,0.08) inset;padding:0.9rem 2.25rem;font-size:1.0625rem;border-radius:var(--radius);">Create Your Wall &rarr;</a>
+      <h2 class="reveal">Start collecting<br>testimonials today.</h2>
+      <p class="reveal">No credit card. No vendor lock-in. Just beautiful social proof.</p>
+      <a href="/new" class="hero-btn-p reveal" style="display:inline-flex">Get Started Free &rarr;</a>
     </div>
   </section>
+
+  <script>
+  var obs=new IntersectionObserver(function(entries){entries.forEach(function(e){if(e.isIntersecting){e.target.classList.add('visible');obs.unobserve(e.target)}})},{threshold:0.1,rootMargin:'0px 0px -40px 0px'});
+  document.querySelectorAll('.reveal').forEach(function(el){obs.observe(el)});
+  </script>
   `);
 }
 
